@@ -20,7 +20,7 @@ In a new local chat, ask **“Use Codex Memory Guard to report aggregate memory 
 
 ### Opt into Windows monitoring
 
-Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.2 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.2`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
+Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.3 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.3`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
 
 ```shell
 python scripts/codex_memory_guard.py watch autostart enable
@@ -133,7 +133,7 @@ The legacy `watch start` command starts a stand-alone monitor independent of Cod
 
 ## Launchers and diagnostics
 
-Use `doctor` to inspect configured launchers. `doctor --fix-npx` rewrites eligible launcher commands with a local configuration backup. Inspect the preview first. Prefix each command with `python scripts/codex_memory_guard.py`.
+Use `doctor` to inspect configured launchers. A versioned npx command is eligible for a direct launcher only when a cached package has the same name and exact version. Floating tags such as `@latest`, version ranges and ambiguous binaries stay on npx. `doctor --fix-npx` rewrites eligible launcher commands with a local configuration backup. Inspect the preview first. Prefix each command with `python scripts/codex_memory_guard.py`.
 
 ## Share a report
 
@@ -147,7 +147,7 @@ The plugin has no telemetry endpoint. The audit, cleanup preview and share repor
 
 ## Share one local tool between clients
 
-The optional multiplexer counts its own attached clients. Its built-in idle check can stop the shared backend when no client remains and the backend has been idle for ten minutes. It checks about every ten seconds. A new connection can start the backend again. The desktop watcher does not have an equivalent client count for unrelated processes, so it does not close them.
+The optional multiplexer counts its own attached clients. Concurrent clients use one daemon per state directory. A stop request needs an authenticated response. If that fails, the command leaves the saved state and any process occupying the recorded PID alone. Its built-in idle check can stop the shared backend when no client remains and the backend has been idle for ten minutes. It checks about every ten seconds. A new connection can start the backend again. The desktop watcher does not have an equivalent client count for unrelated processes, so it does not close them.
 
 Use this only for stateless services where all clients should see the same data. Sharing a browser, a project-specific tool or a service with private credentials can expose one client's state to another. The local daemon has a separate lifecycle. Review the preview and restore the original mappings before uninstalling.
 
