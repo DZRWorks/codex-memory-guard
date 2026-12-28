@@ -20,7 +20,7 @@ In a new local chat, ask **“Use Codex Memory Guard to report aggregate memory 
 
 ### Opt into Windows monitoring
 
-Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.3 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.3`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
+Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.4 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.4`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
 
 ```shell
 python scripts/codex_memory_guard.py watch autostart enable
@@ -127,13 +127,15 @@ python scripts/codex_memory_guard.py reap
 python scripts/codex_memory_guard.py reap --servers example
 ```
 
-The preview estimates what would be targeted by a separate termination command. It can include idle processes serving open chats, and it does not use the tighter Auto Clean filters. A server name scopes all its matching older groups. Only if you know the affected tools are no longer in use, run `python scripts/codex_memory_guard.py reap --servers example --apply`. This can terminate an entire child tree. Short CPU probes cannot prove a session has ended.
+The preview estimates what would be targeted by a separate termination command. It can include idle processes serving open chats, and it does not use the tighter Auto Clean filters. The optional `--servers` filter takes one or more exact, case-sensitive configuration keys. Omitting it considers every eligible server. Only an unambiguous, enabled root launch with matching arguments is eligible. Heuristic labels are for diagnostics only. Only if you know the affected tools are no longer in use, run `python scripts/codex_memory_guard.py reap --servers example --apply`. This can terminate an entire child tree. Short CPU probes cannot prove a session has ended.
+
+Applying termination requires verified Windows process handles for the entire group. The guard checks the process tree, creation times, current session, non-elevated owner and CPU readings before acting. It skips the group on a mismatch. On platforms without these checks, the audit and preview remain available and the guard skips termination.
 
 The legacy `watch start` command starts a stand-alone monitor independent of Codex. `watch start --apply` authorizes repeated process termination. Keep it separate from the desktop watcher. Both use the same single-instance lock by default. Stop one before changing modes.
 
 ## Launchers and diagnostics
 
-Use `doctor` to inspect configured launchers. A versioned npx command is eligible for a direct launcher only when a cached package has the same name and exact version. Floating tags such as `@latest`, version ranges and ambiguous binaries stay on npx. `doctor --fix-npx` rewrites eligible launcher commands with a local configuration backup. Inspect the preview first. Prefix each command with `python scripts/codex_memory_guard.py`.
+Use `doctor` to inspect configured launchers. A versioned npx command is eligible for a direct launcher only when a cached package has the same name and exact version. Floating tags such as `@latest`, version ranges, explicit `--package` selections and ambiguous binaries stay on npx. `doctor --fix-npx` rewrites eligible launcher commands with a local configuration backup. Inspect the preview first. Prefix each command with `python scripts/codex_memory_guard.py`.
 
 ## Share a report
 

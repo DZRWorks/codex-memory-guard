@@ -55,4 +55,4 @@ python scripts/codex_memory_guard.py watch stop
 python scripts/codex_memory_guard.py watch autostart disable
 ```
 
-手动的 `reap --apply` 会结束进程，可能影响仍在使用的对话。反馈问题时只分享 `audit --share` 汇总数据，配置、日志和详细状态请保留在本机。
+手动的 `reap --apply` 会结束进程，可能影响仍在使用的对话。指定 `--servers` 时必须填写至少一个区分大小写的配置名。仅按关键词识别的进程组只用于诊断。程序会在 Windows 上核对整组进程的启动命令、创建时间、用户和进程树。无法确认身份时会跳过整组，其他平台保留诊断和预览功能。反馈问题时只分享 `audit --share` 汇总数据，配置、日志和详细状态请保留在本机。
