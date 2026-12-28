@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/icon.svg" width="72" alt=""></p>
+<p align="center"><img src="plugins/codex-memory-guard/assets/icon.svg" width="72" alt=""></p>
 
 <h1 align="center">Codex Memory Guard</h1>
 
@@ -45,7 +45,7 @@ For optional Windows monitoring, ask **“Use the installed Codex Memory Guard t
 
 **Windows 10 or 11 · Python 3.11+ · No packages to install**
 
-[Download the ZIP](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.3.0/codex-memory-guard-2.3.0.zip), extract it, then open a terminal in the folder containing `scripts`. See what your tools use before changing anything.
+[Download the ZIP](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.3.1/codex-memory-guard-2.3.1.zip), extract it, then open a terminal in the folder containing `scripts`. See what your tools use before changing anything.
 
 ```shell
 python scripts/codex_memory_guard.py audit --share

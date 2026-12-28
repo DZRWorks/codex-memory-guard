@@ -12,6 +12,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+REPO = ROOT
+ROOT = ROOT / "plugins" / "codex-memory-guard"
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from cmg.mux import (

@@ -12,6 +12,8 @@ import unittest
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+REPO = ROOT
+ROOT = ROOT / "plugins" / "codex-memory-guard"
 sys.path.insert(0, str(ROOT / "scripts"))
 import codex_memory_guard as cli
 from cmg import __version__, desktop_entry, watch
@@ -39,6 +41,20 @@ class NativeInstallTests(unittest.TestCase):
         (root / "scripts/cmg").mkdir(parents=True)
         (root / "scripts/codex_memory_guard.py").write_text("# placeholder for path checks")
         return root
+
+    def test_native_manifest_selects_only_the_runtime_bundle(self):
+        catalog = json.loads((REPO / ".agents/plugins/marketplace.json").read_text(encoding="utf8"))
+        self.assertEqual(catalog["name"], "dzrworks")
+        entry, = catalog["plugins"]
+        self.assertEqual(entry["name"], "codex-memory-guard")
+        self.assertEqual(entry["source"]["source"], "local")
+        bundle = (REPO / entry["source"]["path"]).resolve()
+        self.assertEqual(bundle, ROOT.resolve())
+        for name in [".codex-plugin/plugin.json", "scripts/cmg/desktop_entry.py", "README.md",
+                     "LICENSE", "skills/codex-memory-guard/SKILL.md"]:
+            self.assertTrue((bundle / name).is_file(), name)
+        for excluded in [".git", ".agents", "tests"]:
+            self.assertFalse((bundle / excluded).exists())
 
     def test_custom_home_and_exact_cache_identity(self):
         self.assertEqual(default_codex_dir(), self.home)

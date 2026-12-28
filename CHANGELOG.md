@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.1 — 2026-12-28
+
+- Isolate the marketplace bundle under `plugins/codex-memory-guard/` so native installs do not copy the checkout, Git metadata or development tests. Keep the root Python command and ZIP workflow compatible.
+
 ## 2.3.0 — 2026-12-28
 
 - Install the full plugin from the DZRWorks GitHub marketplace with two native Codex commands.

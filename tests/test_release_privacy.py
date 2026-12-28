@@ -11,6 +11,8 @@ from unittest.mock import patch
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[1]
+REPO = ROOT
+ROOT = ROOT / "plugins" / "codex-memory-guard"
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import codex_memory_guard as cli
@@ -32,7 +34,7 @@ class ReleasePrivacyTests(unittest.TestCase):
         manifest = json.loads((ROOT / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["version"], __version__)
         self.assertEqual(run_cli("--version").strip(), "codex-memory-guard " + __version__)
-        self.assertIn("## " + __version__ + " ", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        self.assertIn("## " + __version__ + " ", (REPO / "CHANGELOG.md").read_text(encoding="utf-8"))
 
     def test_config_round_trip_keeps_private_values_out_of_reports(self):
         with tempfile.TemporaryDirectory() as folder:

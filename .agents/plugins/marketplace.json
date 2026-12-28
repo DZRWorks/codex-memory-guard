@@ -8,7 +8,7 @@
       "name": "codex-memory-guard",
       "source": {
         "source": "local",
-        "path": "./"
+        "path": "./plugins/codex-memory-guard"
       },
       "policy": {
         "installation": "AVAILABLE",
