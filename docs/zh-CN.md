@@ -1,0 +1,43 @@
+# Codex Memory Guard
+
+在 Windows 内存紧张时，自动缩减闲置 MCP 工具占用的物理内存，保留 Codex 对话和工具连接。
+
+[English README](../README.md) · [实测数据](benchmark.md) · [完整使用说明](guide.md)
+
+## 快速使用
+
+需要 Windows 10 或 11、Windows 打包版 Codex 桌面应用和 Python 3.11 以上版本。下载并解压[最新版本](https://github.com/DZRWorks/codex-memory-guard/releases/latest)，在有 `scripts` 目录的位置打开普通终端。只查看汇总占用可运行
+
+```shell
+python scripts/codex_memory_guard.py audit --share
+```
+
+如需随 Codex 启动并允许自动清理，运行
+
+```shell
+python scripts/codex_memory_guard.py install --auto-clean
+```
+
+Windows 注册启动任务时可能要求管理员确认。之后从原入口打开 Codex，双击 `status.cmd`，检查 `Watchdog Running` 和 `Auto Clean`。守护进程以普通权限运行，随桌面主进程退出。旧版用户请先看[升级说明](guide.md#upgrading)。
+
+## 会怎样清理
+
+每三分钟检查一次。在可用物理内存低于 15% 时，只处理同一个后端下重复启动的、能确认来源的工具。保留最新两组，跳过启动不足 10 分钟、有 CPU 或读写活动、带浏览器或未知子进程的组。每轮最多选择三组，总预算为 256 MiB 私有工作集。自动模式不会结束进程。
+
+一次三会话测试中，旧进程私有工作集从 51.52 MiB 降至一分钟后的 0.01 MiB，再次调用后回升到 14.03 MiB。三组工具均能继续使用。提交内存没有减少，首次复用可能变慢。不能把工作集降幅当成整机实际多出来的可用内存。
+
+需要减少进程数量时，可另外选择[共享后端](guide.md#share-one-local-tool-between-clients)。共享后端在客户端全部断开且空闲达到十分钟后会自动退出。它只适合各会话可以共享数据的工具。默认不会改动现有连接方式。
+
+## 提醒与关闭
+
+Windows 提醒覆盖内存压力、自动清理、请求失败和异常大进程。同一类提醒两小时内只请求一次。`shown` 表示系统确认展示，`submitted` 表示系统已接收请求。最近提醒和清理结果可在 `watch status` 查看。
+
+仅关闭自动清理时运行第一行。需要停止守护或取消自启动时再运行对应命令。
+
+```shell
+python scripts/codex_memory_guard.py watch auto-clean disable
+python scripts/codex_memory_guard.py watch stop
+python scripts/codex_memory_guard.py watch autostart disable
+```
+
+手动的 `reap --apply` 会结束进程，可能影响仍在使用的对话。反馈问题时只分享 `audit --share` 汇总数据，配置、日志和详细状态请保留在本机。

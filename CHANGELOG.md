@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.2.0 — 2026-12-28
+
+### Auto Clean for Windows
+
+- Opt in with `watch auto-clean enable`. The desktop watcher can now trim the working sets of idle duplicate MCP runtimes under RAM pressure. It keeps the two newest identical launches per backend. It never closes a tool.
+- Verify ownership, process creation time, CPU, I/O and child processes before a trim. Skip uncertain candidates and bound work per check. Measure private working set and commit separately.
+- Keep the latest cleanup and alert visible in `watch status`. Alerts distinguish an acknowledged Windows display from a submitted request.
+- Fix double counting and missed tools when one Codex backend launches another.
+- Stage upgrades before replacing installed files. Preserve the previous personal plugin and refuse to overwrite a checkout or an unrecognized installation directory.
+
+This is the first public release since 2.0.0. It includes the desktop integration tested locally in 2.1.0.
+
+## 2.1.0 — 2026-12-28
+
+- Added per-user event activation for Codex Desktop on Windows. The watcher refuses elevation, operates in preview mode and exits with the desktop main process. The built-in Administrator account uses an Explorer handoff.
+- Added a single-instance lock, cooperative stop, native Windows sampling and shell notifications. The monitor no longer starts PowerShell on Windows 10 and 11.
+- Corrected local marketplace source resolution and prioritized dedicated MCP executables over unrelated child arguments.
+
 ## 2.0.0 — 2026-12-01
 
 First public release. Version 1.0.0 was a local predecessor.

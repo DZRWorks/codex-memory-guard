@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="308" viewBox="0 0 460 308" role="img" aria-labelledby="title desc">
+  <title id="title">Private working set of the oldest Playwright MCP process</title>
+  <desc id="desc">51.52 MiB before the trim, 0.01 MiB after one minute idle and 14.03 MiB after one call. All three servers responded.</desc>
+  <rect width="460" height="308" rx="12" fill="#101b2b"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#e9f3fb">
+    <text x="22" y="35" font-size="22" font-weight="600">One idle Playwright MCP process</text>
+    <text x="22" y="61" font-size="16" fill="#b6c9db">Private working set · MiB · Windows 10 · one run</text>
+    <g stroke="#35465b"><path d="M22 79H438M22 228H438"/></g>
+    <g font-size="17">
+      <text x="22" y="115">Before trim</text>
+      <text x="22" y="160">60 seconds idle</text>
+      <text x="22" y="205">After one call</text>
+    </g>
+    <g fill="#223248">
+      <rect x="168" y="99" width="183" height="18" rx="3"/>
+      <rect x="168" y="144" width="183" height="18" rx="3"/>
+      <rect x="168" y="189" width="183" height="18" rx="3"/>
+    </g>
+    <rect x="168" y="99" width="183" height="18" rx="3" fill="#95b7ed"/>
+    <path stroke="#51e5b5" stroke-width="2" d="M169 144V162"/>
+    <rect x="168" y="189" width="49.83" height="18" rx="3" fill="#51e5b5"/>
+    <g font-family="Consolas, monospace" font-size="20" text-anchor="end" font-weight="bold">
+      <text x="438" y="115">51.52</text>
+      <text x="438" y="160" fill="#73edc4">0.01</text>
+      <text x="438" y="205" fill="#73edc4">14.03</text>
+    </g>
+    <circle cx="28" cy="253" r="5" fill="#5aefbe"/>
+    <text x="42" y="259" font-size="17" font-weight="600" fill="#80f5cd">All 3 servers responded after the trim</text>
+    <text x="22" y="286" font-size="16" fill="#bbcbde">Commit stayed at 90.90 MiB during the trim.</text>
+  </g>
+</svg>

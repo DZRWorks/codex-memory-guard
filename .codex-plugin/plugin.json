@@ -1,7 +1,7 @@
 {
   "name": "codex-memory-guard",
-  "version": "2.0.0",
-  "description": "Inspect Codex Desktop memory, preview duplicate tool processes and share aggregate diagnostics. Includes an optional local watchdog and stdio multiplexer.",
+  "version": "2.2.0",
+  "description": "Find duplicate MCP servers and trim idle memory on Windows without closing Codex chats.",
   "author": {
     "name": "Codex Memory Guard contributors"
   },
@@ -21,8 +21,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Codex Memory Guard",
-    "shortDescription": "Inspect Codex memory usage",
-    "longDescription": "Measure the memory used by Codex and its local tools. Preview older duplicate processes, share aggregate counts, or explicitly apply cleanup after checking active sessions.",
+    "shortDescription": "Trim idle MCP memory",
+    "longDescription": "Find duplicate MCP servers in Codex Desktop. Optional Windows Auto Clean trims idle working sets under memory pressure, reports measured changes and keeps tools connected.",
     "developerName": "Codex Memory Guard contributors",
     "category": "Developer Tools",
     "capabilities": [
@@ -38,5 +38,5 @@
     ],
     "screenshots": []
   },
-  "repository": "https://github.com/dzrdzrdzr-works/codex-memory-guard"
+  "repository": "https://github.com/DZRWorks/codex-memory-guard"
 }

@@ -3,10 +3,10 @@
 
 Commands:
   audit      Inspect system RAM and the full Codex process tree (frontend, app-server, MCP waves).
-  reap       Safely reclaim stale duplicate MCP waves (defaults to --dry-run unless --apply is passed).
+  reap       Review duplicate tools. Only --apply can stop processes.
   doctor     Audit ~/.codex/config.toml for npx/uvx wrapper nesting and overlapping plugins (optional --fix-npx).
   mux        Singleton local MCP multiplexer (daemon / attach / enable / disable / status / stop).
-  watch      Lightweight background guardian (once / run / start / stop / status).
+  watch      Monitor Codex, manage Windows Auto Clean and review results.
   install    Install & enable codex-memory-guard as a native Codex @personal plugin.
   uninstall  Cleanly remove the Codex plugin registration and cached files.
 """
@@ -20,12 +20,20 @@ from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
 
+# Refuse elevated automatic monitoring before importing plugin modules. The
+# built-in Windows Administrator account can ignore Task Scheduler's RunLevel.
+if __name__ == "__main__" and sys.platform == "win32" and sys.argv[1:3] == ["watch", "desktop"]:
+    import ctypes
+    if ctypes.windll.shell32.IsUserAnAdmin():
+        raise SystemExit("Desktop monitoring requires a non-elevated process.")
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 PLUGIN_ROOT = SCRIPT_DIR.parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from cmg import __version__
+from cmg.autoclean import setting as auto_clean_setting
 from cmg.analyzer import analyze_codex_tree
 from cmg.doctor import run_doctor
 from cmg.installer import install_plugin, uninstall_plugin
@@ -41,11 +49,13 @@ from cmg.process_tree import take_snapshot
 from cmg.reaper import plan_and_reap
 from cmg.toml_edit import default_config_path, load_config
 from cmg.watch import (
+    default_watch_dir,
     run_watch_cycle,
     run_watch_loop,
     start_watch_background,
     stop_watch_background,
     watch_status,
+    watch_desktop,
 )
 
 
@@ -318,6 +328,24 @@ def cmd_watch(args: argparse.Namespace) -> int:
     state_dir = Path(args.state_dir) if args.state_dir else None
     script_path = Path(__file__).resolve()
 
+    if args.watch_cmd in ("autostart", "desktop", "auto-clean"):
+        if sys.platform != "win32":
+            raise SystemExit("Desktop activation is available on Windows only.")
+        if args.watch_cmd == "desktop":
+            return watch_desktop(state_dir=state_dir, notify=not args.no_notify)
+        if args.watch_cmd == "auto-clean":
+            enabled = auto_clean_setting(default_watch_dir(state_dir), args.action)
+            if args.action != "status" and enabled != (args.action == "enable"):
+                raise SystemExit("Could not verify the Auto Clean setting.")
+            _print_json({"enabled": enabled, "mode": "trim" if enabled else "off",
+                         "terminates_processes": False, "applies_to": "desktop watcher"})
+            return 0
+        from cmg.activation import configure
+        status = configure(args.action)
+        status["auto_clean"] = auto_clean_setting(default_watch_dir())
+        _print_json(status)
+        return 0
+
     if args.watch_cmd == "once":
         res = run_watch_cycle(
             state_dir=state_dir,
@@ -365,25 +393,60 @@ def cmd_watch(args: argparse.Namespace) -> int:
 
     if args.watch_cmd == "status":
         st = watch_status(state_dir=state_dir)
+        st["auto_clean_enabled"] = auto_clean_setting(default_watch_dir(state_dir))
         if args.json:
             _print_json(st)
         else:
             print(f"Watchdog Running: {st['running']} (PID={st['pid']})")
+            print(f"Auto Clean      : {'on (idle memory only)' if st['auto_clean_enabled'] else 'off'}")
             print(f"Status File     : {st['status_file']}")
             print(f"Log File        : {st['log_file']}")
             if st["last_cycle"]:
                 lc = st["last_cycle"]
+                if lc.get("desktop_pid") and lc.get("pid") == st["pid"]:
+                    print(f"Desktop PID     : {lc['desktop_pid']}")
+                elif lc.get("pid") != st["pid"]:
+                    print("Historical sample only. No data yet from a current watcher.")
                 print(
-                    f"Last Cycle      : {lc['timestamp']} | Codex={lc['codex_tree_gb']} GB "
+                    f"Last Cycle      : {lc['timestamp']} | Codex={lc['codex_tree_gb']} GiB "
                     f"({lc['codex_process_count']} procs) | Reaped={lc['reap']['processes_stopped']}"
                 )
+                info = lc.get("auto_clean") or {}
+                if info.get("enabled"):
+                    print(f"Last check      : {info.get('state')} | {info.get('candidates', 0)} candidates, "
+                          f"{info.get('quiet_groups', 0)} quiet groups")
+                    if info.get("failed_requests"):
+                        print(f"Skipped trims   : {info['failed_requests']} requests could not be verified or applied")
+                clean = lc.get("last_cleanup")
+                if clean:
+                    print(f"Last trim       : {clean['timestamp']} | {clean['trimmed_processes']} processes")
+                    if "reduction_mib" in clean:
+                        print(f"Private WS      : {clean['before_mib']} -> {clean['after_mib']} MiB "
+                              f"({clean['reduction_mib']} MiB reduction)")
+                        print(f"Commit change   : {clean['commit_delta_mib']:+.2f} MiB")
+                    print(f"Available RAM   : {clean['available_delta_mib']:+.2f} MiB system-wide at this sample")
+                if lc.get("last_alert"):
+                    alert = lc["last_alert"]
+                    print(f"Last alert      : {alert['timestamp']} [{alert['delivery']}] {alert['message']}")
         return 0
 
     return 1
 
 
 def cmd_install(args: argparse.Namespace) -> int:
+    if args.auto_clean and sys.platform != "win32":
+        raise SystemExit("Automatic desktop cleanup requires Windows.")
     res = install_plugin(PLUGIN_ROOT, enable_in_config=not args.no_enable)
+    if args.auto_clean:
+        from cmg.activation import configure
+        try:
+            active = configure("enable")["enabled"]
+        except (OSError, RuntimeError) as exc:
+            raise SystemExit(f"Plugin installed. Windows activation failed ({type(exc).__name__}). "
+                             "Check watch autostart status before retrying.") from exc
+        if not active or not auto_clean_setting(default_watch_dir(), "enable"):
+            raise SystemExit("Plugin installed. Could not verify Auto Clean.")
+        res["auto_clean"] = True
     if args.json:
         _print_json(res)
     else:
@@ -394,10 +457,16 @@ def cmd_install(args: argparse.Namespace) -> int:
         print(f"  Config updated    : {res['config_path']} (enabled={res['enabled_in_config']})")
         if res["config_backup"]:
             print(f"  Config backup     : {res['config_backup']}")
+        if args.auto_clean:
+            print("  Auto Clean enabled. Open Codex to start monitoring, then run watch status.")
     return 0
 
 
 def cmd_uninstall(args: argparse.Namespace) -> int:
+    if sys.platform == "win32":
+        from cmg.activation import configure
+        configure("disable")
+        auto_clean_setting(default_watch_dir(), "disable")
     res = uninstall_plugin()
     if args.json:
         _print_json(res)
@@ -425,7 +494,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_audit.set_defaults(func=cmd_audit)
 
     # reap
-    p_reap = sub.add_parser("reap", help="Safely reap stale duplicate MCP waves (defaults to dry-run)")
+    p_reap = sub.add_parser("reap", help="Preview older MCP groups. Use --apply only after checking for live clients.")
     p_reap.add_argument("--config", help="Path to Codex config.toml")
     p_reap.add_argument("--apply", action="store_true", help="Actually terminate stale duplicate MCP waves")
     p_reap.add_argument("--keep-latest", type=int, default=1, help="Keep newest N waves per MCP server (default: 1)")
@@ -486,6 +555,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_watch.add_argument("--state-dir", help="Custom state directory")
     w_sub = p_watch.add_subparsers(dest="watch_cmd", required=True)
 
+    activation = w_sub.add_parser("autostart", help="Manage the Windows desktop launch trigger")
+    activation.add_argument("action", choices=("status", "enable", "disable"))
+    activation.set_defaults(func=cmd_watch)
+
+    cleaning = w_sub.add_parser("auto-clean", help="Trim quiet duplicate MCP working sets under RAM pressure")
+    cleaning.add_argument("action", choices=("status", "enable", "disable"))
+    cleaning.set_defaults(func=cmd_watch)
+
+    desktop = w_sub.add_parser("desktop", help="Monitor a running Windows Codex desktop until it exits")
+    desktop.add_argument("--no-notify", action="store_true")
+    desktop.set_defaults(func=cmd_watch)
+
     p_wo = w_sub.add_parser("once", help="Run a single watchdog cycle and print JSON")
     p_wo.add_argument("--apply", action="store_true", help="Reap stale duplicate MCP waves during cycle")
     p_wo.add_argument("--keep-latest", type=int, default=1)
@@ -523,7 +604,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     # install / uninstall
     p_ins = sub.add_parser("install", help="Install & enable codex-memory-guard in ~/.agents/plugins and ~/.codex")
-    p_ins.add_argument("--no-enable", action="store_true", help="Install files without enabling in config.toml")
+    setup = p_ins.add_mutually_exclusive_group()
+    setup.add_argument("--no-enable", action="store_true", help="Install files without enabling in config.toml")
+    setup.add_argument("--auto-clean", action="store_true", help="Enable Windows desktop monitoring and idle memory trimming")
     p_ins.add_argument("--json", action="store_true")
     p_ins.set_defaults(func=cmd_install)
 

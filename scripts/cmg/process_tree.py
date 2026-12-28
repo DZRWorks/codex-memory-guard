@@ -8,6 +8,7 @@ import platform
 import shutil
 import signal
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, asdict
 from datetime import datetime
@@ -348,6 +349,9 @@ def _snapshot_posix() -> Tuple[SystemMemoryInfo, List[ProcessInfo]]:
 def take_snapshot() -> Tuple[SystemMemoryInfo, List[ProcessInfo]]:
     """Capture a cross-platform snapshot of system memory and all running processes."""
     if IS_WINDOWS:
+        if sys.getwindowsversion().major >= 10:
+            from .windows import snapshot
+            return snapshot()
         return _snapshot_windows()
     return _snapshot_posix()
 
@@ -358,6 +362,9 @@ def sample_cpu_seconds(pids: Iterable[int]) -> Dict[int, float]:
     if not pid_list:
         return {}
     if IS_WINDOWS:
+        if sys.getwindowsversion().major >= 10:
+            from .windows import cpu_seconds
+            return cpu_seconds(pid_list)
         pid_csv = ",".join(str(p) for p in pid_list)
         script = (
             f"$ids=@({pid_csv}); "

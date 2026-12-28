@@ -1,7 +1,7 @@
 """Lightweight background watchdog for Codex Memory Guard.
 
 - Enforces a single-instance PID lockfile.
-- Periodically reaps stale duplicate MCP waves safely (without disrupting active Codex work).
+- Previews duplicate MCP groups. Only manual --apply sessions may stop processes.
 - Monitors Electron renderer and codex app-server memory thresholds and emits non-disruptive alerts.
 - Writes status JSON and rolling logs under ~/.codex/memory-guard/.
 """
@@ -13,13 +13,15 @@ import os
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from . import DEFAULT_STATE_DIR_NAME
+from . import DEFAULT_STATE_DIR_NAME, MARKETPLACE_NAME, PLUGIN_NAME, __version__
+from . import autoclean
 from .analyzer import analyze_codex_tree
-from .process_tree import IS_WINDOWS, _powershell_exe, _subprocess_creationflags, sample_cpu_seconds, take_snapshot, terminate_pid
+from .process_tree import IS_WINDOWS, sample_cpu_seconds, take_snapshot
 from .reaper import plan_and_reap
 from .toml_edit import default_codex_dir, load_config
 
@@ -56,38 +58,59 @@ def _append_log(line: str, state_dir: Optional[Path] = None, max_bytes: int = 10
         f.write(f"[{ts}] {line}\n")
 
 
-def _send_windows_balloon(title: str, message: str) -> None:
+def _send_windows_balloon(title: str, message: str) -> str:
     if not IS_WINDOWS:
-        return
-    t_esc = title.replace("'", "''")
-    m_esc = message.replace("'", "''")
-    script = (
-        "Add-Type -AssemblyName System.Windows.Forms; "
-        "$n = New-Object System.Windows.Forms.NotifyIcon; "
-        "$n.Icon = [System.Drawing.SystemIcons]::Information; "
-        "$n.BalloonTipTitle = '" + t_esc + "'; "
-        "$n.BalloonTipText = '" + m_esc + "'; "
-        "$n.Visible = $true; "
-        "$n.ShowBalloonTip(5000); "
-        "Start-Sleep -Seconds 6; "
-        "$n.Dispose()"
-    )
-    try:
-        subprocess.Popen(
-            [_powershell_exe(), "-NoProfile", "-WindowStyle", "Hidden", "-Command", script],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            creationflags=_subprocess_creationflags(),
-        )
-    except Exception:
-        pass
+        return "unsupported"
+    from .windows import notify
+    return notify(title, message)
 
 
 def _is_pid_running(pid: int) -> bool:
     if pid <= 0:
         return False
     return pid in sample_cpu_seconds([pid])
+
+
+@contextmanager
+def _watch_lock(directory: Path):
+    """The OS releases the lock even after a crash. The PID is for display only."""
+    with (directory / "watch.lock").open("a+b") as lock:
+        lock.seek(0)
+        try:
+            if IS_WINDOWS:
+                import msvcrt
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (PermissionError, BlockingIOError):
+            yield False
+        else:
+            yield True
+
+
+def _enabled() -> bool:
+    plugin = load_config().get("plugins", {}).get(f"{PLUGIN_NAME}@{MARKETPLACE_NAME}", {})
+    return plugin.get("enabled") is True
+
+
+def watch_desktop(state_dir=None, *, notify=True):
+    """Bind to the desktop main process. Never bind to the CLI or a renderer."""
+    if not IS_WINDOWS:
+        raise RuntimeError("Desktop activation requires Windows")
+    from .windows import desktop_handle, kernel
+    if not _enabled():
+        return 0
+    # The activation event can arrive while the application is still initializing.
+    for _ in range(20):
+        owner = desktop_handle()
+        if owner:
+            try:
+                return run_watch_loop(state_dir=state_dir, desktop=owner, notify=notify)
+            finally:
+                kernel.CloseHandle(owner[1])
+        time.sleep(0.25)
+    return 0
 
 
 def run_watch_cycle(
@@ -102,6 +125,10 @@ def run_watch_cycle(
     notify: bool = False,
     last_notify_ts: float = 0.0,
     notify_cooldown_sec: float = 7200.0,
+    desktop_pid: Optional[int] = None,
+    cleaner=None,
+    allowed=None,
+    alerts=None,
 ) -> Dict[str, Any]:
     """Execute one watchdog inspection and optional safe reap cycle."""
     cfg = load_config()
@@ -115,6 +142,8 @@ def run_watch_cycle(
         app_server_warn_mb=app_server_warn_mb,
         tree_warn_mb=tree_warn_mb,
     )
+    if desktop_pid is not None:
+        auto_reap = False
     reap_res = plan_and_reap(
         audit,
         apply=auto_reap,
@@ -123,35 +152,76 @@ def run_watch_cycle(
         cpu_sample_sec=1.5 if auto_reap else 0.0,
     )
 
+    cleanup = {"enabled": False, "state": "off", "trimmed_processes": 0}
+    if desktop_pid and cleaner and allowed and allowed():
+        cleanup = cleaner.cycle(audit, configured_mcp or {}, desktop_pid, allowed=allowed)
     now = time.time()
-    notified = False
-    heavy_warnings = [w for w in audit.warnings if ("Electron renderer" in w or "codex app-server" in w)]
-    if notify and heavy_warnings and (now - last_notify_ts) >= notify_cooldown_sec:
-        _send_windows_balloon("Codex Memory Guard", heavy_warnings[0])
-        notified = True
+    stamp = datetime.now().isoformat(timespec="seconds")
+    if cleanup["trimmed_processes"]:
+        cleaner.last_cleanup = dict(cleanup, timestamp=stamp)
+    alerts = alerts if alerts is not None else {}
+    duplicates = sum(max(0, len(g) - 1) for g in audit.waves_by_key().values())
+    heavy = [w for w in audit.warnings if "Electron renderer" in w or "codex app-server" in w]
+    category, message = None, None
+    if cleanup["trimmed_processes"]:
+        category = "cleanup"
+        delta = cleanup.get("reduction_mib")
+        result = f"Private working set fell by {delta:.1f} MiB." if delta and delta > 0 else "See watch status for measurements."
+        message = f"Auto Clean trimmed {cleanup['trimmed_processes']} idle processes. {result} No tools closed."
+    elif cleanup.get("failed_requests"):
+        category, message = "error", "Auto Clean could not trim eligible processes. Check watch status."
+    elif duplicates and autoclean.under_pressure(sys_info):
+        category = "pressure"
+        action = "Auto Clean is checking for idle tools." if cleanup["enabled"] else "Check watch status before enabling Auto Clean."
+        message = f"{sys_info.available_bytes / 2**30:.1f} GiB RAM available. {duplicates} older MCP groups. {action}"
+    elif heavy:
+        category, message = "memory", heavy[0]
+    delivery = "none"
+    if message and notify:
+        if now - alerts.get(category, last_notify_ts) >= notify_cooldown_sec:
+            delivery = _send_windows_balloon("Codex Memory Guard", message)
+            if delivery in ("shown", "submitted"):
+                alerts[category] = now
+            alerts["last"] = dict(timestamp=stamp, message=message, delivery=delivery)
+            _append_log(f"Notification ({delivery}): {message}", state_dir)
+        else:
+            delivery = "cooldown"
 
     summary = {
-        "timestamp": datetime.now().isoformat(timespec="seconds"),
+        "timestamp": stamp,
+        "version": __version__,
+        "desktop_pid": desktop_pid,
+        "auto_reap": auto_reap,
         "pid": os.getpid(),
         "system": sys_info.to_dict(),
         "codex_tree_gb": round(audit.total_private_ws_bytes / (1024 ** 3), 2),
         "codex_process_count": len(audit.tree_processes),
         "reap": reap_res.to_dict()["summary"],
+        "auto_clean": cleanup,
+        "last_cleanup": getattr(cleaner, "last_cleanup", None),
         "warnings": audit.warnings,
-        "notified": notified,
+        "notified": delivery in ("shown", "submitted"),
+        "notification": delivery,
+        "last_alert": alerts.get("last"),
     }
 
     sf = _status_file(state_dir)
     sf.parent.mkdir(parents=True, exist_ok=True)
-    sf.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp = sf.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(sf)
 
     if reap_res.total_processes_stopped > 0:
         _append_log(
             f"Reaped {reap_res.total_processes_stopped} stale MCP proc(s), est. freed {reap_res.estimated_freed_private_ws_mb} MB Private WS / {reap_res.estimated_freed_commit_mb} MB Commit.",
             state_dir=state_dir,
         )
-    elif heavy_warnings:
-        _append_log("Warning: " + " | ".join(heavy_warnings), state_dir=state_dir)
+    elif cleanup["trimmed_processes"]:
+        _append_log(f"Auto Clean: {cleanup['trimmed_processes']} processes, "
+                    f"private working set reduction {cleanup.get('reduction_mib', 'unknown')} MiB, "
+                    f"system available change {cleanup['available_delta_mib']} MiB.", state_dir)
+    elif heavy:
+        _append_log("Warning: " + " | ".join(heavy), state_dir=state_dir)
     return summary
 
 
@@ -166,49 +236,62 @@ def run_watch_loop(
     app_server_warn_mb: float = 768.0,
     tree_warn_mb: float = 4096.0,
     notify: bool = True,
+    desktop=None,
 ) -> int:
-    """Run continuous foreground watchdog loop with single-instance lock."""
+    """Wake on desktop exit even when the next measurement is minutes away."""
     pf = _pid_file(state_dir)
     pf.parent.mkdir(parents=True, exist_ok=True)
-    if pf.exists():
-        try:
-            old_pid = int(pf.read_text(encoding="utf-8").strip())
-            if old_pid != os.getpid() and _is_pid_running(old_pid):
-                _append_log(f"Watchdog already running (PID={old_pid}); exiting duplicate.", state_dir=state_dir)
-                return 0
-        except Exception:
-            pass
+    stop = pf.with_suffix(".stop")
+    if desktop:
+        from .windows import exited
+        auto_reap = False
+    owner = desktop[0] if desktop else None
+    with _watch_lock(pf.parent) as acquired:
+        if not acquired:
+            return 0
+        stop.unlink(missing_ok=True)
+        pf.write_text(str(os.getpid()), encoding="utf-8")
+        cleaner = None
+        alerts = {}
 
-    pf.write_text(str(os.getpid()), encoding="utf-8")
-    _append_log(f"Watchdog started (PID={os.getpid()}, interval={interval_sec}s, auto_reap={auto_reap}).", state_dir=state_dir)
-    last_notify_ts = 0.0
-    try:
-        while True:
-            try:
-                res = run_watch_cycle(
-                    state_dir=state_dir,
-                    keep_latest=keep_latest,
-                    min_age_sec=min_age_sec,
-                    auto_reap=auto_reap,
-                    renderer_warn_mb=renderer_warn_mb,
-                    app_server_warn_mb=app_server_warn_mb,
-                    tree_warn_mb=tree_warn_mb,
-                    notify=notify,
-                    last_notify_ts=last_notify_ts,
-                )
-                if res.get("notified"):
-                    last_notify_ts = time.time()
-            except Exception as exc:
-                _append_log(f"Cycle error: {type(exc).__name__}", state_dir=state_dir)
-            time.sleep(max(15.0, float(interval_sec)))
-    except KeyboardInterrupt:
-        _append_log("Watchdog stopped via KeyboardInterrupt.", state_dir=state_dir)
-    finally:
+        def allowed():
+            return (bool(desktop) and not stop.exists() and not exited(desktop[1], 0)
+                    and _enabled() and autoclean.setting(pf.parent))
+
         try:
-            if pf.exists() and pf.read_text(encoding="utf-8").strip() == str(os.getpid()):
-                pf.unlink()
-        except OSError:
+            _append_log(f"Watchdog started (PID={os.getpid()}, desktop={owner}, interval={interval_sec}s, auto_reap={auto_reap}).", state_dir)
+            while not stop.exists():
+                if desktop and (exited(desktop[1], 0) or not _enabled()):
+                    break
+                try:
+                    if allowed():
+                        if cleaner is None:
+                            cleaner = autoclean.AutoClean()
+                    else:
+                        cleaner = None
+                    run_watch_cycle(
+                        state_dir=state_dir, keep_latest=keep_latest, min_age_sec=min_age_sec,
+                        auto_reap=auto_reap, renderer_warn_mb=renderer_warn_mb,
+                        app_server_warn_mb=app_server_warn_mb, tree_warn_mb=tree_warn_mb,
+                        notify=notify, desktop_pid=owner, cleaner=cleaner, allowed=allowed, alerts=alerts,
+                    )
+                except Exception as exc:
+                    _append_log(f"Cycle error: {type(exc).__name__}", state_dir)
+                due = time.monotonic() + max(15.0, float(interval_sec))
+                while not stop.exists() and time.monotonic() < due:
+                    wait = max(0.0, min(1.0, due - time.monotonic()))
+                    if desktop:
+                        if exited(desktop[1], wait):
+                            _append_log(f"Desktop exited (PID={owner}).", state_dir)
+                            return 0
+                    else:
+                        time.sleep(wait)
+        except KeyboardInterrupt:
             pass
+        finally:
+            pf.unlink(missing_ok=True)
+            stop.unlink(missing_ok=True)
+            _append_log("Watchdog stopped.", state_dir)
     return 0
 
 
@@ -280,9 +363,17 @@ def stop_watch_background(state_dir: Optional[Path] = None) -> dict:
     except Exception:
         pf.unlink(missing_ok=True)
         return {"stopped": False, "reason": "invalid pid file"}
-    ok = terminate_pid(pid, force=True) if _is_pid_running(pid) else True
-    pf.unlink(missing_ok=True)
-    return {"stopped": ok, "pid": pid}
+    # A stale PID can belong to another program. Only signal our locked watcher.
+    with _watch_lock(pf.parent) as acquired:
+        if acquired:
+            pf.unlink(missing_ok=True)
+            return {"stopped": False, "reason": "not running"}
+    pf.with_suffix(".stop").touch()
+    for _ in range(50):
+        if not pf.exists() or not _is_pid_running(pid):
+            return {"stopped": True, "pid": pid}
+        time.sleep(0.1)
+    return {"stopped": False, "pid": pid, "reason": "stop pending"}
 
 
 def watch_status(state_dir: Optional[Path] = None) -> dict:
@@ -292,7 +383,8 @@ def watch_status(state_dir: Optional[Path] = None) -> dict:
     if pf.exists():
         try:
             pid = int(pf.read_text(encoding="utf-8").strip())
-            running = _is_pid_running(pid)
+            with _watch_lock(pf.parent) as acquired:
+                running = not acquired and _is_pid_running(pid)
         except Exception:
             running = False
     last_status = None

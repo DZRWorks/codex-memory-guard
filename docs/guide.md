@@ -1,0 +1,123 @@
+# User guide
+
+[Quick start](../README.md#quick-start) · [Measured results](benchmark.md) · [中文](zh-CN.md)
+
+The examples use Python 3.11 or newer. Run them in the extracted release directory. The automatic desktop features are for the packaged Windows Codex desktop app. CLI audits are also available on macOS and Linux. POSIX reports use resident memory, which differs from Windows private working set.
+
+## Monitor only
+
+For a one-time inspection, run `python scripts/codex_memory_guard.py audit`. For a personal plugin that follows Codex Desktop, use these commands in a regular Windows terminal.
+
+```shell
+python scripts/codex_memory_guard.py install
+python scripts/codex_memory_guard.py watch autostart enable
+python scripts/codex_memory_guard.py watch auto-clean disable
+```
+
+Open Codex as usual. Look for a running PID, a desktop PID and a recent measurement with `python scripts/codex_memory_guard.py watch status`. To allow idle working-set trimming, use `python scripts/codex_memory_guard.py watch auto-clean enable`. This takes effect on the next cycle. The setting persists across restarts.
+
+A skill-only install does not automatically enable monitoring. For both monitoring and trimming on a new installation, use `python scripts/codex_memory_guard.py install --auto-clean`.
+
+## Upgrading
+
+1. Finish any work that depends on a manually shared MCP backend. If you used the 1.x multiplexer, restore the previous launchers with the old version first.
+2. Run `python scripts/codex_memory_guard.py watch stop` **from the old version** if a watcher is running. Back up custom changes in your local plugin directory.
+3. Extract the new release in a separate folder. From that folder run `python scripts/codex_memory_guard.py install --auto-clean`, or use the monitor-only steps above.
+4. Open the original Codex launcher again. Check `watch status`. If a running chat still shows the old skill, start a new chat to load the updated instructions.
+
+When replacing an installed personal folder, the installer keeps the previous copy beside it with a `.cmg-backup-` suffix. Use a normal extracted release directory. A source checkout containing `.git` or a folder without a matching manifest will not be overwritten.
+
+## Selection rules
+
+The Windows desktop watcher takes a snapshot at launch and repeats every 180 seconds. Auto Clean uses only the backend attached to that desktop. A matching local configuration is required. The current implementation targets Node and Python processes launched directly or through recognized wrappers.
+
+1. Group identical root commands by backend, executable and configured server. Preserve the two most recent starts, including ties.
+2. Skip groups with missing launch information, protected processes, unknown children, more than eight processes, or no eligible runtime with at least 16 MiB of private working set.
+3. Require a root age of at least 600 seconds and unchanged process identities, cumulative CPU time and read/write counters across observations 120–420 seconds apart. A gap after sleep restarts observation.
+4. Require less than 15% of physical RAM available. Recheck the group before each batch. Verify the current user, desktop session, non-elevated identity and process creation time on the handle used for the trim.
+5. Request [EmptyWorkingSet](https://learn.microsoft.com/en-us/windows/win32/api/psapi/nf-psapi-emptyworkingset) for the selected runtimes. Limit one cycle to three groups and 256 MiB of sampled private working sets. The in-memory cooldown is one hour per group. Restarting the watcher resets its history.
+6. Measure only surviving instances with matching creation times. Compare the private working set, committed bytes and change in available system RAM separately.
+
+The operation leaves the process and its connections in place. Returning to a tool may fault pages back in and make its first call slower. Windows may keep pages in a transition state. A smaller [working set](https://learn.microsoft.com/en-us/windows/win32/memory/working-set) cannot be treated as an equal increase in free system memory. This feature does not fix allocation leaks or reduce the number of tools.
+
+## Alerts and status
+
+Open `status.cmd` from the release or run the commands below. The dashboard reports the last sample. Run it again to refresh.
+
+```shell
+python scripts/codex_memory_guard.py watch status
+python scripts/codex_memory_guard.py watch status --json
+python scripts/codex_memory_guard.py watch autostart status
+python scripts/codex_memory_guard.py watch auto-clean status
+```
+
+The desktop watcher requests a Windows notification for memory pressure with duplicate groups, a cleanup, a rejected cleanup, or an unusually large renderer or app server. Cooldown is two hours per alert category for each watcher lifetime. The renderer threshold is 1,536 MiB and the app-server threshold is 768 MiB. Aggregate tree warnings are also recorded in the status file.
+
+| Result | Meaning |
+| --- | --- |
+| `shown` | The shell reported displaying the notification. It cannot confirm that someone read it. |
+| `submitted` | The shell accepted the request. No display confirmation arrived within a second. |
+| `cooldown` | A similar alert was recently requested. The previous one is in `last_alert`. |
+| `failed` | Windows did not accept the request. Check `watch status` directly. |
+| `observing` or `no_eligible_groups` | No changes on this pass. Wait for another sample, the age threshold or a quiet group. |
+| `enough_memory` | The watcher is monitoring. Current memory pressure does not warrant trimming. |
+
+Status and rotating logs are stored locally under `~/.codex/memory-guard/`. A past sample can remain after shutdown. Match its PID to the current watcher and check its timestamp. Notifications may be hidden by your Windows settings.
+
+## Windows launch behavior
+
+The installer uses a per-user [Task Scheduler event trigger](https://learn.microsoft.com/en-us/windows/win32/taskschd/eventtrigger-subscription) on AppModel-Runtime Admin event 201 for Codex. Windows may ask for approval when registering or removing the task. Run setup from a normal terminal. The watcher refuses elevated automatic execution. The [built-in Administrator exception](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskschedulerschema-runlevel-principaltype-element) requires the existing Explorer shell to open a user shortcut. Task Scheduler then tracks only the Explorer handoff. On the test machine that handoff returned 1 even with a live watcher. Use the PID and most recent cycle to verify.
+
+The watcher follows the desktop main process and exits when it ends. Closing a window may leave Codex running in the tray. A stand-alone CLI session cannot start the desktop watcher. The monitor does not change the original Codex launcher.
+
+## Stop or uninstall
+
+```shell
+python scripts/codex_memory_guard.py watch auto-clean disable
+python scripts/codex_memory_guard.py watch stop
+python scripts/codex_memory_guard.py watch autostart disable
+```
+
+To remove installed plugin files and registration, run `python scripts/codex_memory_guard.py uninstall` from a separate extracted release. Restore any custom `mux` mappings before uninstalling. Local logs and existing backups may remain on disk.
+
+## Manual process cleanup
+
+```shell
+python scripts/codex_memory_guard.py reap
+python scripts/codex_memory_guard.py reap --servers example
+```
+
+The preview estimates what would be targeted by a separate termination command. It can include idle processes serving open chats, and it does not use the tighter Auto Clean filters. A server name scopes all its matching older groups. Only if you know the affected tools are no longer in use, run `python scripts/codex_memory_guard.py reap --servers example --apply`. This can terminate an entire child tree. Short CPU probes cannot prove a session has ended.
+
+The legacy `watch start` command starts a stand-alone monitor independent of Codex. `watch start --apply` authorizes repeated process termination. Keep it separate from the desktop watcher. Both use the same single-instance lock by default. Stop one before changing modes.
+
+## Launchers and diagnostics
+
+Use `doctor` to inspect configured launchers. `doctor --fix-npx` rewrites eligible launcher commands with a local configuration backup. Inspect the preview first. Prefix each command with `python scripts/codex_memory_guard.py`.
+
+## Share a report
+
+```sh
+python scripts/codex_memory_guard.py audit --share
+```
+
+The share report contains the plugin version, process and tool-group counts, and aggregate memory sizes. Detailed local reports can identify tools by name and process ID. Keep raw configuration, backups, logs and multiplexer state on your machine.
+
+The plugin has no telemetry endpoint. The audit, cleanup preview and share report run locally. Optional package installation through npm and the tools you configure can contact their own services. When you send a report to a chat or post it to GitHub, you choose its destination.
+
+## Share one local tool between clients
+
+The optional multiplexer counts its own attached clients. Its built-in idle check can stop the shared backend when no client remains and the backend has been idle for ten minutes. It checks about every ten seconds. A new connection can start the backend again. The desktop watcher does not have an equivalent client count for unrelated processes, so it does not close them.
+
+Use this only for stateless services where all clients should see the same data. Sharing a browser, a project-specific tool or a service with private credentials can expose one client's state to another. The local daemon has a separate lifecycle. Review the preview and restore the original mappings before uninstalling.
+
+For clients that should use the same server, workspace and credentials, the optional multiplexer can keep one stdio process running. Connected clients share backend state and may receive backend notifications. Give separate processes to clients that need separate account, browser or workspace state.
+
+```sh
+python scripts/codex_memory_guard.py mux enable sample-tools
+python scripts/codex_memory_guard.py mux enable sample-tools --apply
+python scripts/codex_memory_guard.py mux status
+python scripts/codex_memory_guard.py mux disable sample-tools --apply
+```
+
+The first command previews the change. Applying it saves the original launcher locally so it can be restored. The daemon listens on loopback. The registry can contain original arguments, and the daemon state contains a local access token. New mappings read environment values from the Codex configuration when the backend starts. Store state and configuration backups in a directory private to your OS account. On Windows, newly created private files inherit the directory's access controls.

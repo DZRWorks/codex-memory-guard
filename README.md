@@ -1,76 +1,81 @@
-# Codex Memory Guard
+<p align="center"><img src="assets/icon.svg" width="72" alt=""></p>
 
-Find out how much memory Codex Desktop and its local tools use. Preview older instances of the same tool, share an aggregate report, or clean up instances you have finished using.
+<h1 align="center">Codex Memory Guard</h1>
 
-The plugin runs locally with the Python standard library. Installing it adds a Codex skill. The background watcher and the shared MCP server are optional.
+<p align="center"><strong>Trim RAM used by idle MCP servers on Windows without closing your Codex chats.</strong></p>
 
-## Run it
+<p align="center">
+  <a href="https://github.com/DZRWorks/codex-memory-guard/releases/latest"><img src="https://img.shields.io/github/v/release/DZRWorks/codex-memory-guard?label=release&color=00795d" alt="Latest release"></a>
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.11%2B-336b99" alt="Python 3.11 or later"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-485564" alt="MIT License"></a>
+</p>
 
-Download and extract a tagged release. From the extracted directory, use Python 3.11 or later.
+<p align="center">
+  <a href="https://github.com/DZRWorks/codex-memory-guard/releases/latest"><strong>Download</strong></a> ·
+  <a href="#quick-start">Setup</a> ·
+  <a href="docs/benchmark.md">Results</a> ·
+  <a href="docs/guide.md">Guide</a> ·
+  <a href="docs/zh-CN.md">中文</a>
+</p>
 
-```sh
-python scripts/codex_memory_guard.py audit
-python scripts/codex_memory_guard.py reap
-```
+If you open several Codex conversations, you may end up with several copies of the same local tool. An old Playwright process can still serve a chat. **Auto Clean keeps the process alive** and asks Windows to reduce its working set when available RAM is low.
 
-`audit` shows process counts and memory use. `reap` previews candidates and estimates their private working set. A duplicate can still serve an open chat while using no CPU. Review the server names and finish any work that depends on them before applying cleanup.
+<p align="center">
+<a href="docs/benchmark.md"><picture><source media="(max-width: 600px)" srcset="assets/auto-clean-compact.svg"><img src="assets/auto-clean.svg" alt="One Windows test. Private working set fell from 51.52 MiB to 0.01 MiB after a minute idle and reached 14.03 MiB after one tool call. All three servers responded."></picture></a>
+</p>
 
-To install the skill in your local Codex profile, run the following command from the release directory.
+In this [three-session test](docs/benchmark.md), the first call after trimming took **742 ms** versus **254 ms** before. Pages can return on demand. The process kept its allocations, and system-wide available RAM did not rise by the full working-set reduction.
 
-```sh
-python scripts/codex_memory_guard.py install
-```
+## Quick start
 
-Open a local Codex chat and send **“Use codex-memory-guard to audit memory and preview duplicate tool processes.”** To use the CLI without installing the skill, run commands directly from this checkout.
+**Windows 10 or 11 · Python 3.11+ · No packages to install**
 
-## Common operations
+[Download the ZIP](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.2.0/codex-memory-guard-2.2.0.zip), extract it, then open a terminal in the folder containing `scripts`. See what your tools use before changing anything.
 
-| Command | Result |
-| --- | --- |
-| `audit --share` | Produces aggregate JSON suitable for a public issue. |
-| `audit --json` | Includes local process IDs and tool names for diagnosis. Omits raw command lines. |
-| `reap --servers sample-tools` | Previews older groups for the named server. Replace the example with a name from your audit. |
-| `reap --servers sample-tools --apply` | Checks CPU activity before stopping eligible older processes. Keeps the newest instance by default. |
-| `doctor` | Inspects configured launchers for avoidable wrappers. |
-| `doctor --fix-npx` | Uses available local Node entry points and backs up the configuration before rewriting it. |
-| `watch start` / `watch status` / `watch stop` | Starts a preview-only background watcher, inspects its last cycle, or stops it. |
-
-Prefix each command with `python scripts/codex_memory_guard.py`. A watcher started with `watch start --apply` can terminate processes on subsequent checks. Stop an existing watcher before changing its mode. The default minimum age is ten minutes. Age and CPU activity cannot establish whether a chat has released its connection.
-
-## Share a report
-
-```sh
+```shell
 python scripts/codex_memory_guard.py audit --share
 ```
 
-The share report contains the plugin version, process and tool-group counts, and aggregate memory sizes. Detailed local reports can identify tools by name and process ID. Keep raw configuration, backups, logs and multiplexer state on your machine.
+To run Auto Clean whenever you open the packaged Codex desktop app, run this once **from a regular terminal**.
 
-The plugin has no telemetry endpoint. The audit, cleanup preview and share report run locally. Optional package installation through npm and the tools you configure can contact their own services. When you send a report to a chat or post it to GitHub, you choose its destination.
-
-## Share one local tool between clients
-
-For clients that should use the same server, workspace and credentials, the optional multiplexer can keep one stdio process running. Connected clients share backend state and may receive backend notifications. Give separate processes to clients that need separate account, browser or workspace state.
-
-```sh
-python scripts/codex_memory_guard.py mux enable sample-tools
-python scripts/codex_memory_guard.py mux enable sample-tools --apply
-python scripts/codex_memory_guard.py mux status
-python scripts/codex_memory_guard.py mux disable sample-tools --apply
+```shell
+python scripts/codex_memory_guard.py install --auto-clean
 ```
 
-The first command previews the change. Applying it saves the original launcher locally so it can be restored. The daemon listens on loopback. The registry can contain original arguments, and the daemon state contains a local access token. New mappings read environment values from the Codex configuration when the backend starts. Store state and configuration backups in a directory private to your OS account. On Windows, newly created private files inherit the directory's access controls.
+Windows may ask you to approve the launch task. Open Codex as usual, then double-click **`status.cmd`**. Look for `Watchdog Running: True` and `Auto Clean: on`. The first sample is observational. Subsequent checks run every three minutes.
 
-## Platforms and tests
+Already using the 2.1 desktop watcher? [Upgrade instructions](docs/guide.md#upgrading) explain how to reload the new code and enable trimming. For a read-only monitor, [skip Auto Clean](docs/guide.md#monitor-only).
 
-Windows reports private working set when performance counters are available. It falls back to working set for processes without those counters. The POSIX collector uses resident memory as an approximation. Compare readings taken on the same platform.
+## What Auto Clean touches
 
-```sh
-python -m unittest discover -s tests -v
-python scripts/codex_memory_guard.py --version
+| Condition | Behavior |
+| --- | --- |
+| At least 15% of RAM available | Measure only. |
+| Several copies of a configured tool | Keep the two newest identical launches under each Codex backend. |
+| An older copy has been running for at least 10 minutes | Compare CPU, I/O, process identities and children across checks. |
+| Less than 15% available and checks pass | Ask Windows to trim idle Node or Python workers. Measure the change. |
+| A browser, an unknown child or an activity change appears | Skip that group. |
+
+It handles at most **three groups** and **256 MiB of sampled private working sets** per check. A group gets a one-hour cooldown within the same watcher session. The desktop watcher never terminates processes. [How selection works](docs/guide.md#selection-rules)
+
+**Need fewer processes?** The optional [shared backend](docs/guide.md#share-one-local-tool-between-clients) can run one compatible tool for multiple clients and shut it down after the last one disconnects. Only share tools whose workspace and state can be shared safely.
+
+## Turn it off
+
+```shell
+python scripts/codex_memory_guard.py watch auto-clean disable
 ```
 
-## Releases
+This keeps monitoring on. To stop the current watcher and remove the launch trigger, see [Stop or uninstall](docs/guide.md#stop-or-uninstall).
 
-Releases use semantic versions, an annotated Git tag of the form `vMAJOR.MINOR.PATCH`, and an English changelog. The CLI and plugin manifest must agree. Each release includes a source ZIP and its SHA-256 checksum. The public history starts at 2.0.0 because this release changes report fields and the default behavior of the background watcher. [Changelog](CHANGELOG.md)
+## Local by design
 
-Distributed under the MIT License. [License](LICENSE)
+- The monitor uses the Python standard library. No telemetry or cloud account is required.
+- `audit --share` prints aggregate numbers. Local logs, detailed reports and configuration can identify your tools. Keep them private.
+- **Manual process termination is separate.** The advanced `reap --apply` command can disconnect a live chat. [Review the risks first](docs/guide.md#manual-process-cleanup).
+
+## More
+
+[Report an issue](https://github.com/DZRWorks/codex-memory-guard/issues/new) · [Contribute](CONTRIBUTING.md) · [Changes](CHANGELOG.md) · [MIT license](LICENSE)
+
+Independent project. Not affiliated with or endorsed by OpenAI.

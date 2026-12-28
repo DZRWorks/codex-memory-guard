@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="334" viewBox="0 0 1040 334" role="img" aria-labelledby="title desc">
+  <title id="title">A single Windows test with three connected Playwright MCP servers</title>
+  <desc id="desc">Private working set of the oldest Node process fell from 51.52 MiB to 0.01 MiB after 60 seconds idle. It reached 14.03 MiB after reuse. All three servers responded. The trimmed process's committed memory did not decrease.</desc>
+  <rect width="1040" height="334" rx="16" fill="#101b2b"/>
+  <g font-family="Segoe UI, Arial, sans-serif" fill="#e9f3fb">
+    <text x="38" y="47" font-size="25" font-weight="600">One idle Playwright MCP process</text>
+    <circle cx="793" cy="40" r="6" fill="#5aefbe"/>
+    <text x="810" y="47" font-size="19" font-weight="600" fill="#80f5cd">3 servers responded</text>
+    <text x="38" y="79" font-size="18" fill="#a4b9d0">Private working set in MiB · Windows 10 · single run</text>
+    <g stroke="#2a3a50" stroke-width="1"><path d="M38 99H1002M38 269H1002"/></g>
+    <g font-size="20">
+      <text x="38" y="141">Before Auto Clean</text>
+      <text x="38" y="191">60 seconds idle</text>
+      <text x="38" y="241">After one tool call</text>
+    </g>
+    <g fill="#223248">
+      <rect x="249" y="123" width="637" height="24" rx="4"/>
+      <rect x="249" y="173" width="637" height="24" rx="4"/>
+      <rect x="249" y="223" width="637" height="24" rx="4"/>
+    </g>
+    <rect x="249" y="123" width="637" height="24" rx="4" fill="#95b7ed"/>
+    <path stroke="#51e5b5" stroke-width="2" d="M250 173V197"/>
+    <rect x="249" y="223" width="173.47" height="24" rx="4" fill="#51e5b5"/>
+    <g font-family="Consolas, monospace" font-size="23" text-anchor="end" font-weight="bold">
+      <text x="1002" y="142">51.52</text>
+      <text x="1002" y="192" fill="#73edc4">0.01</text>
+      <text x="1002" y="242" fill="#73edc4">14.03</text>
+    </g>
+    <text x="38" y="309" font-size="18" fill="#bbcbde">Commit stayed at 90.90 MiB during the trim. Pages can return when you use the tool.</text>
+  </g>
+</svg>

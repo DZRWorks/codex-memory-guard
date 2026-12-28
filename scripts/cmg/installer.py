@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import json
 import shutil
+import tempfile
 from pathlib import Path
 from typing import Optional
 
 from . import MARKETPLACE_NAME, PLUGIN_NAME, __version__
 from .toml_edit import (
     default_codex_dir,
-    default_config_path,
     remove_section,
     upsert_section_keys,
     write_config_safely,
@@ -21,13 +21,51 @@ def default_agents_plugins_dir() -> Path:
     return Path.home() / ".agents" / "plugins"
 
 
+def _check_folder(folder: Path, *, container=False):
+    if folder.is_symlink() or (folder.exists() and folder.resolve() != folder.parent.resolve() / folder.name):
+        raise FileExistsError("Refusing to replace a linked plugin directory.")
+    if not folder.exists():
+        return
+    if not folder.is_dir() or (folder / ".git").exists():
+        raise FileExistsError("Refusing to replace a checkout or unrelated file.")
+    if container or not any(folder.iterdir()):
+        return
+    try:
+        manifest = json.loads((folder / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise FileExistsError("Existing directory is not an installed plugin.") from exc
+    if not isinstance(manifest, dict) or manifest.get("name") != PLUGIN_NAME:
+        raise FileExistsError("Existing directory belongs to another plugin.")
+
+
 def _copy_plugin_tree(src_root: Path, dst_root: Path) -> None:
     if src_root.resolve() == dst_root.resolve():
         return
-    if dst_root.exists():
-        shutil.rmtree(dst_root)
-    dst_root.mkdir(parents=True, exist_ok=True)
-    for rel in (".codex-plugin", "skills", "scripts", "assets"):
+    _check_folder(dst_root)
+    dst_root.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".cmg-tmp-", dir=dst_root.parent) as directory:
+        stage = Path(directory) / "new"
+        stage.mkdir()
+        _populate(src_root, stage)
+        _check_folder(stage)
+        if not (stage / "scripts/codex_memory_guard.py").is_file():
+            raise ValueError("Incomplete plugin source.")
+        previous = Path(directory) / "previous"
+        if dst_root.exists():
+            if dst_root.name == PLUGIN_NAME:
+                suffix = Path(directory).name.removeprefix(".cmg-tmp-")
+                previous = dst_root.with_name(f"{PLUGIN_NAME}.cmg-backup-{suffix}")
+            dst_root.rename(previous)
+        try:
+            stage.rename(dst_root)
+        except OSError:
+            if previous.exists():
+                previous.rename(dst_root)
+            raise
+
+
+def _populate(src_root: Path, dst_root: Path) -> None:
+    for rel in (".codex-plugin", "skills", "scripts", "assets", "docs"):
         s = src_root / rel
         if s.exists():
             shutil.copytree(
@@ -35,7 +73,7 @@ def _copy_plugin_tree(src_root: Path, dst_root: Path) -> None:
                 dst_root / rel,
                 ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", ".pytest_cache"),
             )
-    for doc in ("README.md", "CHANGELOG.md", "LICENSE"):
+    for doc in ("README.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE", "status.cmd"):
         f = src_root / doc
         if f.exists():
             shutil.copy2(f, dst_root / doc)
@@ -57,7 +95,7 @@ def _upsert_marketplace(marketplace_json: Path, plugin_name: str = PLUGIN_NAME) 
         "name": plugin_name,
         "source": {
             "source": "local",
-            "path": f"./plugins/{plugin_name}",
+            "path": f"./.agents/plugins/plugins/{plugin_name}",
         },
         "policy": {
             "installation": "AVAILABLE",
@@ -107,6 +145,10 @@ def install_plugin(
     cache_plugin_dst = c_dir / "plugins" / "cache" / MARKETPLACE_NAME / PLUGIN_NAME / __version__
     marketplace_file = agents_dir / "marketplace.json"
 
+    _check_folder(cache_plugin_dst.parent, container=True)
+    _check_folder(cache_plugin_dst)
+    if marketplace_file.exists():
+        json.loads(marketplace_file.read_text(encoding="utf-8"))
     _copy_plugin_tree(source_root, local_plugin_dst)
     _copy_plugin_tree(source_root, cache_plugin_dst)
     _upsert_marketplace(marketplace_file, PLUGIN_NAME)
@@ -147,11 +189,15 @@ def uninstall_plugin(
     c_dir = codex_dir or default_codex_dir()
     cfg_path = c_dir / "config.toml"
 
+    local = agents_dir / "plugins" / PLUGIN_NAME
+    cache = c_dir / "plugins" / "cache" / MARKETPLACE_NAME / PLUGIN_NAME
+    _check_folder(local)
+    _check_folder(cache, container=True)
+    if cache.is_dir():
+        for child in cache.iterdir():
+            _check_folder(child)
     removed_paths = []
-    for p in (
-        agents_dir / "plugins" / PLUGIN_NAME,
-        c_dir / "plugins" / "cache" / MARKETPLACE_NAME / PLUGIN_NAME,
-    ):
+    for p in (local, cache):
         if p.exists():
             shutil.rmtree(p)
             removed_paths.append(str(p))

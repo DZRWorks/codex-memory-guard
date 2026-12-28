@@ -256,6 +256,16 @@ def derive_mcp_key(
 
     # 1. Exact match against user's configured [mcp_servers.<name>] entries
     if configured_servers:
+        # A shell tool may run a child mentioning a completely different server.
+        # Prefer an unambiguous dedicated executable before inspecting its children.
+        generic = {"npx", "npm", "node", "python", "pythonw", "python3", "uv", "uvx",
+                   "cmd", "pwsh", "powershell", "bash", "sh", "bun", "deno"}
+        if os.path.splitext(root_proc.name.lower())[0] not in generic:
+            matches = [name for name, cfg in configured_servers.items()
+                       if os.path.basename(str(cfg.get("command", "")).replace("\\", "/")).lower()
+                       == root_proc.name.lower()]
+            if len(matches) == 1:
+                return matches[0]
         for srv_name, cfg in configured_servers.items():
             args = cfg.get("args") or []
             cmd = str(cfg.get("command") or "")
@@ -358,6 +368,10 @@ def analyze_codex_tree(
 
             sub_pids = collect_subtree_postorder(child_pid, children_map)
             sub_procs = [pmap[i] for i in sub_pids if i in pmap]
+            # A nested Codex backend owns its own tools. Including the outer
+            # shell here would count or hide its children depending on PID order.
+            if any(is_codex_backend(sp) or is_codex_frontend(sp) for sp in sub_procs):
+                continue
 
             # Check if ANY process in the subtree is protected
             prot = False

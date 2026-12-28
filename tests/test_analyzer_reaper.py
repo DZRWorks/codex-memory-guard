@@ -42,6 +42,25 @@ def _proc(
 
 
 class TestAnalyzerAndReaper(unittest.TestCase):
+    def test_nested_backend_owns_its_tools_once(self):
+        for parent, nested in [(50, 64), (64, 50)]:
+            with self.subTest(parent=parent):
+                procs = [_proc(parent, 1, "codex.exe", "codex app-server"),
+                         _proc(60, parent, "fastsh.exe", "fastsh.exe"),
+                         _proc(nested, 60, "codex.exe", "codex app-server"),
+                         _proc(75, nested, "node.exe", "node /example/tools/server.js")]
+                report = analyze_codex_tree(self.sys_info, procs, configured_servers=self.cfg_servers)
+                self.assertEqual([(w.parent_pid, w.pids) for w in report.mcp_waves], [(nested, [75])])
+
+    def test_child_arguments_do_not_override_dedicated_server(self):
+        config = {"blender": {"command": "uvx.exe", "args": ["blender-mcp"]},
+                  "fastsh": {"command": "fastsh.exe"}}
+        procs = [_proc(5, 1, "codex.exe", "codex app-server"),
+                 _proc(6, 5, "fastsh.exe", "fastsh.exe"),
+                 _proc(7, 6, "python.exe", "inspect blender-mcp")]
+        report = analyze_codex_tree(self.sys_info, procs, configured_servers=config)
+        self.assertEqual(list(report.waves_by_key()), ["fastsh"])
+
     def test_audit_output_and_share_report_omit_argv(self) -> None:
         import io
         import json

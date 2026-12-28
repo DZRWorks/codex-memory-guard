@@ -112,6 +112,46 @@ class TestTomlDoctorAndInstaller(unittest.TestCase):
             self.assertEqual(reloaded["mcp_servers"]["context7"]["args"], [str(c7_entry.resolve()).replace("\\", "/")])
             self.assertEqual(reloaded["mcp_servers"]["playwright"]["args"], [str(pw_entry.resolve()).replace("\\", "/"), "--headless"])
 
+    def test_install_and_uninstall_preserve_checkouts_and_unrelated_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            agents = Path(folder) / ".agents/plugins"
+            codex = Path(folder) / ".codex"
+            local = agents / "plugins/codex-memory-guard"
+            local.mkdir(parents=True)
+            marker = local / "work.txt"
+            marker.write_text("preserve", encoding="utf-8")
+            opts = dict(agents_plugins_dir=agents, codex_dir=codex)
+            for checkout in (False, True):
+                if checkout:
+                    (local / ".git").mkdir()
+                    (local / ".codex-plugin").mkdir()
+                    (local / ".codex-plugin/plugin.json").write_text('{"name":"codex-memory-guard"}')
+                with self.assertRaises(FileExistsError):
+                    install_plugin(ROOT, **opts)
+                with self.assertRaises(FileExistsError):
+                    uninstall_plugin(**opts)
+                self.assertEqual(marker.read_text(encoding="utf-8"), "preserve")
+                self.assertFalse((codex / "config.toml").exists())
+
+    def test_invalid_cache_is_checked_before_upgrading_local_copy(self):
+        with tempfile.TemporaryDirectory() as folder:
+            agents, codex = Path(folder) / ".agents/plugins", Path(folder) / ".codex"
+            opts = dict(agents_plugins_dir=agents, codex_dir=codex)
+            install_plugin(ROOT, **opts)
+            marker = agents / "plugins/codex-memory-guard/local-change"
+            marker.write_text("keep")
+            install_plugin(ROOT, **opts)
+            old_file = next((agents / "plugins").glob("*.cmg-backup-*/local-change"))
+            self.assertEqual(old_file.read_text(), "keep")
+            marker.write_text("keep too")
+            cache = codex / "plugins/cache/personal/codex-memory-guard" / __version__
+            (cache / ".git").mkdir()
+            with self.assertRaises(FileExistsError):
+                install_plugin(ROOT, **opts)
+            with self.assertRaises(FileExistsError):
+                uninstall_plugin(**opts)
+            self.assertEqual(marker.read_text(), "keep too")
+
     def test_plugin_install_and_uninstall_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
@@ -141,6 +181,8 @@ class TestTomlDoctorAndInstaller(unittest.TestCase):
             mp = json.loads((agents_dir / "marketplace.json").read_text(encoding="utf-8"))
             names = [p["name"] for p in mp["plugins"]]
             self.assertEqual(names, ["sample-plugin", "codex-memory-guard"])
+            self.assertEqual((base / mp["plugins"][1]["source"]["path"]).resolve(),
+                             (agents_dir / "plugins/codex-memory-guard").resolve())
 
             cfg = parse_toml((codex_dir / "config.toml").read_text(encoding="utf-8"))
             self.assertTrue(cfg["plugins"]["codex-memory-guard@personal"]["enabled"])
