@@ -50,6 +50,9 @@ class NativeInstallTests(unittest.TestCase):
         self.assertEqual(entry["source"]["source"], "local")
         bundle = (REPO / entry["source"]["path"]).resolve()
         self.assertEqual(bundle, ROOT.resolve())
+        manifest = json.loads((bundle / ".codex-plugin/plugin.json").read_text(encoding="utf8"))
+        self.assertEqual(manifest["scripts"], "./scripts/")
+        self.assertTrue((bundle / manifest["scripts"] / "codex_memory_guard.py").is_file())
         for name in [".codex-plugin/plugin.json", "scripts/cmg/desktop_entry.py", "README.md",
                      "LICENSE", "skills/codex-memory-guard/SKILL.md"]:
             self.assertTrue((bundle / name).is_file(), name)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.2 — 2026-12-28
+
+- Declare the Python scripts directory in the plugin manifest. Catalogs that mirror only referenced paths now include the runtime as well as its skill. Native installation commands are unchanged.
+
 ## 2.3.1 — 2026-12-28
 
 - Isolate the marketplace bundle under `plugins/codex-memory-guard/` so native installs do not copy the checkout, Git metadata or development tests. Keep the root Python command and ZIP workflow compatible.
