@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0 — 2026-12-28
+
+- Install the full plugin from the DZRWorks GitHub marketplace with two native Codex commands.
+- Bind desktop monitoring to the enabled marketplace identity. A stable opt-in launcher follows version updates in that marketplace and stops resolving removed or disabled installations.
+- Keep personal installs separate. Native install and removal paths no longer create or erase a second personal copy.
+- Add private vulnerability reporting guidance and explicit local execution metadata.
+
 ## 2.2.0 — 2026-12-28
 
 ### Auto Clean for Windows

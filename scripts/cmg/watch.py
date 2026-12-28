@@ -20,6 +20,7 @@ from typing import Any, Dict, Optional
 
 from . import DEFAULT_STATE_DIR_NAME, MARKETPLACE_NAME, PLUGIN_NAME, __version__
 from . import autoclean
+from .desktop_entry import market_name
 from .analyzer import analyze_codex_tree
 from .process_tree import IS_WINDOWS, sample_cpu_seconds, take_snapshot
 from .reaper import plan_and_reap
@@ -90,8 +91,10 @@ def _watch_lock(directory: Path):
 
 
 def _enabled() -> bool:
-    plugin = load_config().get("plugins", {}).get(f"{PLUGIN_NAME}@{MARKETPLACE_NAME}", {})
-    return plugin.get("enabled") is True
+    root = Path(__file__).resolve().parents[2]
+    market = market_name(root, default_codex_dir()) or MARKETPLACE_NAME
+    plugin = load_config().get("plugins", {}).get(f"{PLUGIN_NAME}@{market}", {})
+    return isinstance(plugin, dict) and plugin.get("enabled") is True
 
 
 def watch_desktop(state_dir=None, *, notify=True):

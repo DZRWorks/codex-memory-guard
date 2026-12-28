@@ -9,7 +9,10 @@ Thumbs.db
 
 # Local Codex configuration, credentials, snapshots and runtime state
 .codex/
-.agents/
+.agents/*
+!.agents/plugins/
+.agents/plugins/*
+!.agents/plugins/marketplace.json
 .env
 .env.*
 config.toml

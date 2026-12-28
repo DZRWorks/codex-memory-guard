@@ -22,7 +22,8 @@ KEY_VALUE_RE = re.compile(r'^(\s*)([A-Za-z0-9_.-]+|"[^"]+"|\'[^\']+\')(\s*=\s*)(
 
 
 def default_codex_dir() -> Path:
-    return Path.home() / ".codex"
+    home = os.environ.get("CODEX_HOME")
+    return Path(home).expanduser().resolve() if home else Path.home() / ".codex"
 
 
 def default_config_path() -> Path:

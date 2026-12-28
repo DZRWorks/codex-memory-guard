@@ -32,7 +32,8 @@ PLUGIN_ROOT = SCRIPT_DIR.parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from cmg import __version__
+from cmg import MARKETPLACE_NAME, PLUGIN_NAME, __version__
+from cmg.desktop_entry import market_name
 from cmg.autoclean import setting as auto_clean_setting
 from cmg.analyzer import analyze_codex_tree
 from cmg.doctor import run_doctor
@@ -47,7 +48,7 @@ from cmg.mux import (
 )
 from cmg.process_tree import take_snapshot
 from cmg.reaper import plan_and_reap
-from cmg.toml_edit import default_config_path, load_config
+from cmg.toml_edit import default_codex_dir, default_config_path, load_config
 from cmg.watch import (
     default_watch_dir,
     run_watch_cycle,
@@ -436,7 +437,16 @@ def cmd_watch(args: argparse.Namespace) -> int:
 def cmd_install(args: argparse.Namespace) -> int:
     if args.auto_clean and sys.platform != "win32":
         raise SystemExit("Automatic desktop cleanup requires Windows.")
-    res = install_plugin(PLUGIN_ROOT, enable_in_config=not args.no_enable)
+    market = market_name(PLUGIN_ROOT, default_codex_dir())
+    native = market is not None and market != MARKETPLACE_NAME
+    if native:
+        identity = f"{PLUGIN_NAME}@{market}"
+        plugin = load_config().get("plugins", {}).get(identity, {})
+        if plugin.get("enabled") is not True:
+            raise SystemExit("Enable the installed plugin in Codex first.")
+        res = {"plugin": identity, "version": __version__, "installed": True, "native": True}
+    else:
+        res = install_plugin(PLUGIN_ROOT, enable_in_config=not args.no_enable)
     if args.auto_clean:
         from cmg.activation import configure
         try:
@@ -449,6 +459,10 @@ def cmd_install(args: argparse.Namespace) -> int:
         res["auto_clean"] = True
     if args.json:
         _print_json(res)
+    elif native:
+        print(f"Installed by Codex: {identity} v{__version__}")
+        if args.auto_clean:
+            print("Auto Clean enabled. Reopen Codex, then run watch status.")
     else:
         print(f"Installed {res['plugin']} v{res['version']}")
         print(f"  Agents plugin dir : {res['agents_plugin_dir']}")
@@ -463,6 +477,10 @@ def cmd_install(args: argparse.Namespace) -> int:
 
 
 def cmd_uninstall(args: argparse.Namespace) -> int:
+    market = market_name(PLUGIN_ROOT, default_codex_dir())
+    if market is not None and market != MARKETPLACE_NAME:
+        raise SystemExit(f"Stop this watcher and disable its launch trigger if enabled, then run "
+                         f"codex plugin remove {PLUGIN_NAME}@{market} from outside this plugin directory.")
     if sys.platform == "win32":
         from cmg.activation import configure
         configure("disable")

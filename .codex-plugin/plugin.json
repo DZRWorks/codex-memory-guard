@@ -1,6 +1,7 @@
 {
   "name": "codex-memory-guard",
-  "version": "2.2.0",
+  "version": "2.3.0",
+  "requires_local_executor": true,
   "description": "Find duplicate MCP servers and trim idle memory on Windows without closing Codex chats.",
   "author": {
     "name": "Codex Memory Guard contributors"
@@ -30,13 +31,19 @@
       "Write"
     ],
     "logo": "./assets/icon.svg",
+    "screenshots": ["./assets/auto-clean-cli.png"],
+    "composerIcon": "./assets/icon.svg",
     "brandColor": "#10A37F",
     "defaultPrompt": [
       "Audit Codex memory and preview duplicate tool processes.",
       "Prepare an aggregate memory report I can share.",
       "Inspect my local tool launchers for unnecessary wrappers."
     ],
-    "screenshots": []
+    "websiteURL": "https://github.com/DZRWorks/codex-memory-guard",
+    "supportURL": "https://github.com/DZRWorks/codex-memory-guard/blob/main/SUPPORT.md",
+    "privacyPolicyURL": "https://github.com/DZRWorks/codex-memory-guard/blob/main/PRIVACY.md",
+    "termsOfServiceURL": "https://github.com/DZRWorks/codex-memory-guard/blob/main/TERMS.md"
   },
+  "homepage": "https://github.com/DZRWorks/codex-memory-guard",
   "repository": "https://github.com/DZRWorks/codex-memory-guard"
 }

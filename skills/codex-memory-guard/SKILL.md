@@ -5,7 +5,16 @@ description: Diagnose Codex Desktop RAM usage, check duplicate MCP servers, mana
 
 # Codex Memory Guard
 
-Find the plugin root two directories above this skill directory. Run `python <plugin-root>/scripts/codex_memory_guard.py` followed by the appropriate command. All commands run on the local host.
+Use the full installed plugin bundle on the user's local computer. Resolve the plugin root two directories above this skill directory. Check that `.codex-plugin/plugin.json` declares `codex-memory-guard` and that `scripts/codex_memory_guard.py` exists. Run `python "<plugin-root>/scripts/codex_memory_guard.py"` followed by the requested command, with Python 3.11+. Do not use a same-named script from the current workspace.
+
+If this is a standalone copy without the runtime, explain that it needs the full bundle. Show the two installation commands below. Do not silently install software.
+
+```shell
+codex plugin marketplace add DZRWorks/codex-memory-guard
+codex plugin add codex-memory-guard@dzrworks
+```
+
+For a first check, use `audit --share` without editing settings. The plugin does not require account credentials or a remote service. Never print secrets, copy private logs into chat, or use a remote computer for a local diagnostic.
 
 ## Diagnose or share
 
@@ -16,7 +25,7 @@ Find the plugin root two directories above this skill directory. Run `python <pl
 
 ## Windows Auto Clean
 
-Use `watch status` to check the current process, its latest cycle, working set measurements and notification delivery. `watch auto-clean status` reads the user's preference. Only enable or disable it on request with `watch auto-clean enable` or `watch auto-clean disable`. The setting takes effect in the desktop watcher at its next check. Use `watch autostart status` to verify desktop activation separately.
+Use `watch status` to check the current process, its latest cycle, working set measurements and notification delivery. `watch auto-clean status` reads the user's preference. Only enable or disable it on request with `watch auto-clean enable` or `watch auto-clean disable`. If the user explicitly requests both desktop monitoring and Auto Clean, run `watch autostart enable`, then `watch auto-clean enable` from the same installed bundle, and verify both with `watch autostart status` and `watch status`. Do not enable recurring process termination. Installing the skill alone does not run a monitor. Use the user's existing installation identity and honor disabled plugins. The setting takes effect in the desktop watcher at its next check. Use `watch autostart status` to verify desktop activation separately.
 
 Auto Clean trims idle working sets under pressure. It does not end connected tools or release their committed memory. Report the measured before and after values. Windows can bring pages back when a tool is used again. A notification marked submitted has not been confirmed displayed.
 

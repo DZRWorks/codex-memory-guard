@@ -73,7 +73,7 @@ def _populate(src_root: Path, dst_root: Path) -> None:
                 dst_root / rel,
                 ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", ".pytest_cache"),
             )
-    for doc in ("README.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE", "status.cmd"):
+    for doc in ("README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "PRIVACY.md", "SUPPORT.md", "TERMS.md", "LICENSE", "status.cmd"):
         f = src_root / doc
         if f.exists():
             shutil.copy2(f, dst_root / doc)

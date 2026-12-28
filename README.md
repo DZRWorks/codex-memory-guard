@@ -28,9 +28,24 @@ In this [three-session test](docs/benchmark.md), the first call after trimming t
 
 ## Quick start
 
+### Native Codex installation
+
+Install from the public DZRWorks marketplace with the Codex CLI and Git.
+
+```shell
+codex plugin marketplace add DZRWorks/codex-memory-guard
+codex plugin add codex-memory-guard@dzrworks
+```
+
+In a new local Codex conversation, ask **“Use Codex Memory Guard to show an aggregate memory report. Do not change anything.”** The audit uses Python 3.11+ and its standard library. No API key or separate account is needed.
+
+For optional Windows monitoring, ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Keep process termination off.”** This is a separate opt-in. [Native setup, updates and removal](docs/guide.md#native-marketplace)
+
+### Standalone ZIP and personal install
+
 **Windows 10 or 11 · Python 3.11+ · No packages to install**
 
-[Download the ZIP](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.2.0/codex-memory-guard-2.2.0.zip), extract it, then open a terminal in the folder containing `scripts`. See what your tools use before changing anything.
+[Download the ZIP](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.3.0/codex-memory-guard-2.3.0.zip), extract it, then open a terminal in the folder containing `scripts`. See what your tools use before changing anything.
 
 ```shell
 python scripts/codex_memory_guard.py audit --share
@@ -76,6 +91,6 @@ This keeps monitoring on. To stop the current watcher and remove the launch trig
 
 ## More
 
-[Report an issue](https://github.com/DZRWorks/codex-memory-guard/issues/new) · [Contribute](CONTRIBUTING.md) · [Changes](CHANGELOG.md) · [MIT license](LICENSE)
+[Report an issue](https://github.com/DZRWorks/codex-memory-guard/issues/new) · [Contribute](CONTRIBUTING.md) · [Changes](CHANGELOG.md) · [Privacy](PRIVACY.md) · [Terms](TERMS.md) · [Support](SUPPORT.md) · [MIT license](LICENSE)
 
 Independent project. Not affiliated with or endorsed by OpenAI.

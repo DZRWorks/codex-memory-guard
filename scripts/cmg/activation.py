@@ -14,6 +14,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from . import DEFAULT_STATE_DIR_NAME, PLUGIN_NAME
+from . import MARKETPLACE_NAME, desktop_entry
 from .installer import default_agents_plugins_dir
 from .toml_edit import default_codex_dir
 from .windows import APP_ID, kernel
@@ -154,23 +155,50 @@ def _matches(current, expected):
     )
 
 
+def _entrypoint(action):
+    home = default_codex_dir()
+    root = Path(__file__).resolve().parents[2]
+    market = desktop_entry.market_name(root, home)
+    if market is None or market == MARKETPLACE_NAME:
+        return default_agents_plugins_dir() / "plugins" / PLUGIN_NAME / "scripts/codex_memory_guard.py"
+    # Task Scheduler needs a path that survives replacement of the versioned cache.
+    path = home / DEFAULT_STATE_DIR_NAME / f"desktop-{market}.py"
+    if action == "enable":
+        if desktop_entry.script_for(home, market) != root / "scripts" / "codex_memory_guard.py":
+            raise RuntimeError("Cannot verify the installed marketplace version.")
+        if path.is_symlink() or path.resolve() != home.resolve() / DEFAULT_STATE_DIR_NAME / path.name:
+            raise RuntimeError("Refusing a linked desktop launcher.")
+        payload = Path(desktop_entry.__file__).read_bytes()
+        if path.exists() and not path.read_bytes().startswith(desktop_entry.MARKER):
+            raise RuntimeError("An unrelated file occupies the desktop launcher path.")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+            f.write(payload)
+        Path(f.name).replace(path)
+    return path
+
+
 def configure(action):
     sid = user_sid()
     name = task_name(sid)
     interpreter = Path(sys.executable).with_name("pythonw.exe")
-    script = default_agents_plugins_dir() / "plugins" / PLUGIN_NAME / "scripts/codex_memory_guard.py"
+    script = _entrypoint(action)
     current = _registered(name)
     via_shell = sid.endswith("-500")
     migrate = (via_shell and current is not None and
                _matches(current, ET.fromstring(task_xml(sid, interpreter, script, direct=True))))
+    if current is not None and action != "status" and not migrate:
+        same = _matches(current, ET.fromstring(task_xml(sid, interpreter, script)))
+        if not same or (via_shell and not _shell_link(interpreter, script)):
+            raise RuntimeError("A different install owns desktop activation. Disable it from that install first.")
     if action == "enable" and via_shell:
         if c.windll.shell32.IsUserAnAdmin():
             raise RuntimeError("Configure the watcher from an ordinary Windows session.")
         if not _shell_link(interpreter, script, create=not _shortcut().exists()):
             raise RuntimeError("Cannot verify the desktop preview shortcut.")
     if action == "enable" and (current is None or migrate):
-        if not script.is_file() or not interpreter.is_file() or not (script.parent / "cmg/activation.py").is_file():
-            raise RuntimeError("Install the personal plugin and Python for Windows first")
+        if not script.is_file() or not interpreter.is_file():
+            raise RuntimeError("Install the plugin and Python for Windows first")
         with tempfile.TemporaryDirectory(prefix="cmg-") as folder:
             xml = Path(folder) / "activation.xml"
             xml.write_text(task_xml(sid, interpreter, script), encoding="utf-16")
@@ -185,10 +213,15 @@ def configure(action):
             raise RuntimeError("The scheduled task is still present")
         if via_shell and _shell_link(interpreter, script):
             _shortcut().unlink(missing_ok=True)
+    if action == "disable" and script.name.startswith("desktop-") and script.is_file():
+        if not script.is_symlink() and script.read_bytes().startswith(desktop_entry.MARKER):
+            script.unlink()
     valid = False
     if current is not None:
         expected = ET.fromstring(task_xml(sid, interpreter, script))
         valid = _matches(current, expected) and interpreter.is_file() and script.is_file()
+        if valid and script.name.startswith("desktop-"):
+            valid = script.read_bytes() == Path(desktop_entry.__file__).read_bytes()
         if valid and via_shell:
             valid = _shell_link(interpreter, script)
         if action == "enable" and not valid:

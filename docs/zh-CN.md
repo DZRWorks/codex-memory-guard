@@ -6,6 +6,21 @@
 
 ## 快速使用
 
+### 原生安装
+
+安装 Git 和 Codex CLI 后执行
+
+```shell
+codex plugin marketplace add DZRWorks/codex-memory-guard
+codex plugin add codex-memory-guard@dzrworks
+```
+
+在新的本地会话中输入“使用 Codex Memory Guard 只检查汇总内存占用，不做更改”。需要 Python 3.11 或更新版本。安装本身不会启动后台监测。要启用自动清理，可明确提出“使用已经安装的 Codex Memory Guard 启用桌面监测和自动清理，不终止进程”。
+
+从个人版迁移时，先在旧版停止守护并关闭自启动，再从原生版开启。卸载前也要先从原安装位置关闭守护和启动任务，然后离开插件目录执行 `codex plugin remove codex-memory-guard@dzrworks`。[原生安装说明](guide.md#native-marketplace)
+
+### ZIP 安装
+
 需要 Windows 10 或 11、Windows 打包版 Codex 桌面应用和 Python 3.11 以上版本。下载并解压[最新版本](https://github.com/DZRWorks/codex-memory-guard/releases/latest)，在有 `scripts` 目录的位置打开普通终端。只查看汇总占用可运行
 
 ```shell

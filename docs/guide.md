@@ -2,7 +2,47 @@
 
 [Quick start](../README.md#quick-start) · [Measured results](benchmark.md) · [中文](zh-CN.md)
 
-The examples use Python 3.11 or newer. Run them in the extracted release directory. The automatic desktop features are for the packaged Windows Codex desktop app. CLI audits are also available on macOS and Linux. POSIX reports use resident memory, which differs from Windows private working set.
+The examples use Python 3.11 or newer. Run Python commands from the plugin folder. The automatic desktop features are for the packaged Windows Codex desktop app. CLI audits are also available on macOS and Linux. POSIX reports use resident memory, which differs from Windows private working set.
+
+## Native marketplace
+
+Install the full plugin with Codex and Git. The marketplace name is `dzrworks`. Use Python 3.11 or later.
+
+```shell
+codex plugin marketplace add DZRWorks/codex-memory-guard
+codex plugin add codex-memory-guard@dzrworks
+codex plugin list --marketplace dzrworks --json
+```
+
+Alternatively add `DZRWorks/codex-memory-guard` under **Add plugin marketplace** in the desktop app, then install **Codex Memory Guard** from **DZRWorks**. The marketplace install alone runs no watcher, changes no MCP launchers and performs no cleanup.
+
+In a new local chat, ask **“Use Codex Memory Guard to report aggregate memory usage only.”** The skill runs the bundled script. If a tool reports a missing executable, make sure Python 3.11+ is on the host PATH. Install the plugin bundle, not a detached copy of SKILL.md.
+
+### Opt into Windows monitoring
+
+Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.0 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.0`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
+
+```shell
+python scripts/codex_memory_guard.py watch autostart enable
+python scripts/codex_memory_guard.py watch auto-clean enable
+python scripts/codex_memory_guard.py watch autostart status
+```
+
+Open Codex from its regular launcher. Check `watch status` for a current PID and sample. For monitoring only, leave Auto Clean disabled. You can also run `watch desktop --no-notify` in a regular foreground terminal while the app is open, without registering a launch task. This terminal session ends when the desktop process exits.
+
+### Upgrades and removal
+
+The Windows trigger uses a stable launcher in the profile's memory-guard directory. It resolves the enabled installation from that specific marketplace on each launch. It will not switch to another marketplace when a plugin is disabled, removed or ambiguous. For an update, stop the watcher, refresh the marketplace in Codex, reinstall the plugin and verify its version. Rerun `watch autostart enable` from the updated bundle to refresh the launcher when needed.
+
+Keep just one desktop trigger. When moving from the personal install, stop the old watcher and disable its launch task from the personal copy before enabling the native one. A native install can run audits alongside an existing personal install without changing its activation.
+
+For removal, turn off Auto Clean, stop the watcher and remove its launch task **from the copy that enabled it** using the [stop commands](#stop-or-uninstall). Then leave the installed folder and run
+
+```shell
+codex plugin remove codex-memory-guard@dzrworks
+```
+
+Use the exact source identity displayed by Codex if installed from another marketplace. The personal CLI uninstaller is only for personal installations. A plugin removal alone can leave a dormant launch task, preferences, logs and backups on disk.
 
 ## Monitor only
 
