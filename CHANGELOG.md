@@ -2,6 +2,7 @@
 
 ## 2.3.7 — 2026-12-30
 
+- On Windows, wait for owned child processes to exit before reporting a shared backend shutdown.
 - Preserve project-owned npm executables in both shared mode and launcher repair, even without a local `.bin` directory.
 - Keep newly shared MCP servers available after a native plugin upgrade. The saved launcher selects the single enabled version from its original marketplace.
 - Stop the personal monitor and confirm exit before removing its runtime. Preserve a different installation's monitor. If ownership is unclear, leave the files in place.

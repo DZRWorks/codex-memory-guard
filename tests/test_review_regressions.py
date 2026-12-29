@@ -342,10 +342,11 @@ class MuxLifecycleTests(unittest.TestCase):
         # The wrapper never proxies stdout. A grandchild holds it open and
         # deliberately ignores SIGTERM. A loopback port proves it really left.
         worker = (
-            "import socket,signal,sys,time,pathlib\n"
+            "import os,socket,signal,sys,time,pathlib\n"
             "signal.signal(signal.SIGTERM,signal.SIG_IGN)\n"
             "s=socket.socket();s.bind(('127.0.0.1',0));s.listen()\n"
-            "ready=pathlib.Path(sys.argv[1]);ready.write_text(str(s.getsockname()[1]))\n"
+            "ready=pathlib.Path(sys.argv[1]);tmp=ready.with_suffix('.tmp')\n"
+            "tmp.write_text(f'{s.getsockname()[1]} {os.getpid()}');tmp.replace(ready)\n"
             "while ready.exists():time.sleep(.03)\n"
         )
         wrapper = (
@@ -360,23 +361,33 @@ class MuxLifecycleTests(unittest.TestCase):
             backend.ensure_started()
             reader = backend._reader_thread
             stop = threading.Thread(target=backend.shutdown, daemon=True)
+            child = None
             try:
                 until = time.monotonic() + 10
                 while time.monotonic() < until:
                     if ready.is_file() and ready.stat().st_size:
                         break
                     time.sleep(.03)
-                port = int(ready.read_text())
+                port, pid = map(int, ready.read_text().split())
+                if os.name == "nt":
+                    from cmg.windows import exited, kernel, open_process
+                    child = open_process(pid, synchronize=True)
+                    self.assertTrue(child)
+                    self.assertFalse(exited(child, 0))
                 with socket.create_connection(("127.0.0.1", port), timeout=2):
                     pass
                 stop.start()
                 stop.join(4)
                 self.assertFalse(stop.is_alive(), "shutdown waited on inherited stdout")
+                if child:
+                    self.assertTrue(exited(child, 0), "shutdown returned before the owned child exited")
                 reader.join(2)
                 self.assertFalse(reader.is_alive())
                 with self.assertRaises(OSError):
                     socket.create_connection(("127.0.0.1", port), timeout=.5).close()
             finally:
+                if child:
+                    kernel.CloseHandle(child)
                 ready.unlink(missing_ok=True)
                 if stop.ident is not None:
                     stop.join(3)
