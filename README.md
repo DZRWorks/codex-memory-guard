@@ -26,6 +26,8 @@ If you open several Codex conversations, you may end up with several copies of t
 
 In this [three-session test](docs/benchmark.md#three-controlled-playwright-sessions), the first call after trimming took **742 ms** versus **254 ms** before. Pages can return on demand. The process kept its allocations, and system-wide available RAM did not rise by the full working-set reduction.
 
+[Which tools does Auto Clean skip?](docs/benchmark.md#four-chats-with-recent-activity) In a controlled four-chat test, the worker used seven seconds earlier stayed untouched. All 16 follow-up calls succeeded.
+
 **What happens during daily use?** On [one Windows PC over nearly 22 hours](docs/benchmark.md#one-windows-pc-over-21-hours-and-49-minutes), Auto Clean ran seven times and stopped zero tools. The measured working-set decrease ranged from 18.82 to 250.90 MiB per cleanup. Available system RAM rose in four of those seven checks.
 
 ## Quick start
@@ -47,7 +49,7 @@ For optional Windows monitoring, ask **“Use the installed Codex Memory Guard t
 
 **Windows 10 or 11 · Python 3.11+ · No packages to install**
 
-[Download the ZIP](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.3.8/codex-memory-guard-2.3.8.zip), extract it, then open a terminal in the folder containing `scripts`. See what your tools use before changing anything.
+[Download the ZIP](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.3.9/codex-memory-guard-2.3.9.zip), extract it, then open a terminal in the folder containing `scripts`. See what your tools use before changing anything.
 
 ```shell
 python scripts/codex_memory_guard.py audit --share

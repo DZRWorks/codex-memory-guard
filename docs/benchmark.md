@@ -79,6 +79,14 @@ The first three observations at 11, 245 and 425 seconds made no change. At 605 s
 
 All three original servers still answered. On the oldest one the discovery and call pair took 354 ms at baseline, 825 ms on first reuse and 256–296 ms on the next three runs. The other two had unusually slow baseline calls (1,619 and 1,266 ms). This run verifies continued connectivity. It cannot isolate the source of the latency difference.
 
+## Four chats with recent activity
+
+Two older Playwright servers had both been running for more than ten minutes. What happened when one of them was used again? In this [Windows test with v2.3.8](https://github.com/DZRWorks/codex-memory-guard/releases/tag/v2.3.8), the second-oldest server handled a tool request seven seconds before the check. Its CPU and I/O counters changed. Auto Clean left it and the two newest workers alone. Only the oldest idle worker was trimmed.
+
+![Private working sets for all four tools before and after Auto Clean](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.3.8/windows-four-chats.png)
+
+The idle worker measured 51.13 MiB before trimming, 0.48 MiB one minute later and 16.32 MiB after four more calls. All 16 follow-up calls reached the original servers. Its committed memory was unchanged at the trim. This is one controlled run with four real Codex sessions. The test supplied a **simulated 10% available-memory reading**. Windows reported 25.78% available at that moment. The host was never forced into low memory.
+
 ## After four more tool calls
 
 In a separate [v2.3.7 Windows test](https://github.com/DZRWorks/codex-memory-guard/releases/tag/v2.3.7), three Codex sessions ran real Playwright MCP servers. The test fed Auto Clean a simulated reading of 10% available RAM. Actual availability at the trim was 19.41%. The oldest process was 603.8 seconds old. Its private working set had already fallen from 73.71 to 51.21 MiB before Auto Clean took any action.
