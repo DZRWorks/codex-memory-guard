@@ -157,7 +157,9 @@ If a tool asks a chat for input, the multiplexer routes the request to the only 
 
 A cancelled request cannot complete a new call. Until the tool confirms completion, the multiplexer rejects prompts with no clear owner. If a new call arrives while other work is active, wait until that work has finished. When the backend is idle but the cancellation is still unconfirmed, the next call reports a session reset and all attached clients disconnect. Reconnect and restore any required state before retrying. The cancelled action is never replayed. Cancellation cannot undo work already performed.
 
-For a service that can safely start empty, explicitly choose `mux enable sample-tools --stateless` when registering it. Preview first, then repeat with `--apply`. Only that setting allows a transparent restart and a new handshake before the next unsent call. Keep browsers and other tools with session state on their own connections.
+For a service that can safely start empty, explicitly choose `mux enable sample-tools --stateless` when registering it. Preview first, then repeat with `--apply`. Only that setting allows a transparent restart and a new handshake before the next unsent call. An active resource subscription still requires reconnection. Keep browsers and other tools with session state on their own connections.
+
+The bridge keeps the directory selected by the host, including when a server uses a relative working directory. Heartbeats get a direct reply. For MCP resource subscriptions, the first subscriber opens the upstream subscription. Updates go only to subscribers of that URI. The last unsubscribe or disconnect releases it. If a conflicting change is still waiting for a server response, retry after it finishes.
 
 New registrations use isolated Python mode for the bridge. A server can still receive its own Python environment. To update an older bridge or change the restart setting, restore and re-enable the server with the original profile and state directory.
 
