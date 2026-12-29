@@ -20,7 +20,7 @@ In a new local chat, ask **“Use Codex Memory Guard to report aggregate memory 
 
 ### Opt into Windows monitoring
 
-Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.9 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.9`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
+Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.10 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.10`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
 
 ```shell
 python scripts/codex_memory_guard.py watch autostart enable
@@ -91,6 +91,18 @@ python scripts/codex_memory_guard.py watch autostart status
 python scripts/codex_memory_guard.py watch auto-clean status
 ```
 
+With Auto Clean on, read **Available RAM** first. The watcher only requests a trim below 15% available physical RAM. **Tool groups** counts older copies and reports how many passed the first checks. **Skipped groups** counts one reason per excluded group.
+
+| Reason | What the watcher found |
+| --- | --- |
+| Unsupported or unverified | The launcher, configuration, timing or desktop owner could not be verified. |
+| Recent copies | The group is among the two newest identical launches for its backend. |
+| Protected or complex | A protected tool, large process tree, browser, unknown child or missing process information rules out the group. |
+| Below 16 MiB | No supported worker in the group meets the private working set minimum. |
+| Unavailable activity counters | The watcher could not confirm I/O activity for every member. |
+
+Passing these checks still requires sufficient age, inactivity, a final review of the live processes and available budget. A candidate count alone cannot predict how much memory Windows will make available.
+
 The desktop watcher requests a Windows notification for memory pressure with duplicate groups, a cleanup, a rejected cleanup, or an unusually large renderer or app server. Cooldown is two hours per alert category for each watcher lifetime. The renderer threshold is 1,536 MiB and the app-server threshold is 768 MiB. Aggregate tree warnings are also recorded in the status file.
 
 | Result | Meaning |
@@ -101,6 +113,7 @@ The desktop watcher requests a Windows notification for memory pressure with dup
 | `failed` | Windows did not accept the request. Check `watch status` directly. |
 | `observing` or `no_eligible_groups` | No changes on this pass. Wait for another sample, the age threshold or a quiet group. |
 | `enough_memory` | The watcher is monitoring. Current memory pressure does not warrant trimming. |
+| `memory_unavailable` | No reliable positive memory reading was available. The watcher skipped the trim. |
 
 Status and rotating logs are stored locally under `~/.codex/memory-guard/`. A past sample can remain after shutdown. Match its PID to the current watcher and check its timestamp. Notifications may be hidden by your Windows settings.
 
@@ -120,7 +133,7 @@ python scripts/codex_memory_guard.py watch autostart disable
 
 Personal uninstall asks the monitor in the default state directory to exit and checks that it has stopped before removing its runtime. It leaves a monitor from another installation running. For an older watcher without ownership information, run `watch stop` from the original profile first. For a manual watcher with a custom state directory, run `watch --state-dir <directory> stop` using that directory before removal.
 
-To remove installed plugin files and registration, run `python scripts/codex_memory_guard.py uninstall` from a separate extracted release. Restore custom `mux` mappings before uninstalling. Personal uninstall refuses to remove files while a tool in the active configuration still depends on that copy. Run `python scripts/codex_memory_guard.py mux disable` for a preview and use `mux disable <server> --apply` with the original configuration and state directory to restore the selected launcher. Check for skipped entries. Changing a launcher by hand or choosing a different configuration prevents automatic restoration over those edits. Local logs and existing backups may remain on disk.
+To remove installed plugin files and registration, run `python scripts/codex_memory_guard.py uninstall` from a separate extracted release. Restore custom `mux` mappings before uninstalling. Personal uninstall checks the active configuration and profiles recorded in the default sharing registry. It refuses removal while a tool in those profiles depends on this copy. If you used a custom state directory with an alternate configuration, restore those mappings separately. Run `python scripts/codex_memory_guard.py mux disable` for a preview and use `mux disable <server> --apply` with the original configuration and state directory to restore the selected launcher. Check for skipped entries. Changing a launcher by hand or choosing a different configuration prevents automatic restoration over those edits. Local logs and existing backups may remain on disk.
 
 ## Manual process cleanup
 

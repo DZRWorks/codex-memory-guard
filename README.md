@@ -49,7 +49,7 @@ For optional Windows monitoring, ask **“Use the installed Codex Memory Guard t
 
 **Windows 10 or 11 · Python 3.11+ · No packages to install**
 
-[Download the ZIP](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.3.9/codex-memory-guard-2.3.9.zip), extract it, then open a terminal in the folder containing `scripts`. See what your tools use before changing anything.
+[Download the ZIP](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.3.10/codex-memory-guard-2.3.10.zip), extract it, then open a terminal in the folder containing `scripts`. See what your tools use before changing anything.
 
 ```shell
 python scripts/codex_memory_guard.py audit --share
@@ -62,6 +62,8 @@ python scripts/codex_memory_guard.py install --auto-clean
 ```
 
 Windows may ask you to approve the launch task. Open Codex as usual, then double-click **`status.cmd`**. Look for `Watchdog Running: True` and `Auto Clean: on`. The first sample is observational. Subsequent checks run every three minutes.
+
+**Seeing duplicates but no cleanup?** Open `status.cmd` to see the available RAM and [why groups were skipped](docs/guide.md#alerts-and-status). A group can include a busy browser even when its launcher looks idle.
 
 Already using the 2.1 desktop watcher? [Upgrade instructions](docs/guide.md#upgrading) explain how to reload the new code and enable trimming. For a read-only monitor, [skip Auto Clean](docs/guide.md#monitor-only).
 
