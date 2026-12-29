@@ -118,6 +118,8 @@ python scripts/codex_memory_guard.py watch stop
 python scripts/codex_memory_guard.py watch autostart disable
 ```
 
+Personal uninstall asks the monitor in the default state directory to exit and checks that it has stopped before removing its runtime. It leaves a monitor from another installation running. For an older watcher without ownership information, run `watch stop` from the original profile first. For a manual watcher with a custom state directory, run `watch --state-dir <directory> stop` using that directory before removal.
+
 To remove installed plugin files and registration, run `python scripts/codex_memory_guard.py uninstall` from a separate extracted release. Restore custom `mux` mappings before uninstalling. Personal uninstall refuses to remove files while a tool in the active configuration still depends on that copy. Run `python scripts/codex_memory_guard.py mux disable` for a preview and use `mux disable <server> --apply` with the original configuration and state directory to restore the selected launcher. Check for skipped entries. Changing a launcher by hand or choosing a different configuration prevents automatic restoration over those edits. Local logs and existing backups may remain on disk.
 
 ## Manual process cleanup
@@ -154,6 +156,8 @@ The optional multiplexer counts its own attached clients. Concurrent clients use
 If a tool asks a chat for input, the multiplexer routes the request to the only identifiable caller. It accepts one reply from that client. If two chats have outstanding calls and the recipient is ambiguous, the tool gets an error. Use an independent server for tools that need concurrent interactive prompts.
 
 After cancellation, the old request ID cannot complete a new call. Until the backend confirms completion, prompts without a known owner are rejected. If the next call arrives while a cancellation is still unconfirmed, the multiplexer restarts the idle stateless backend and reinitializes it before sending that new call. It does not replay the cancelled action. When another call or prompt is live, retry after it finishes. Cancellation cannot undo external work the tool has already performed.
+
+Starting in 2.3.7, a new native mapping uses a small launcher in `$CODEX_HOME/memory-guard`. It looks for one enabled copy in the original marketplace after each upgrade. If the plugin is disabled, missing or ambiguous, the launcher stops without guessing a version. Older mappings keep their original path. To migrate them, preview `mux disable <server>`, restore with `--apply`, then preview and apply `mux enable <server>` from the new installation. Use the original profile and state directory throughout.
 
 Applying a launcher change takes a registry lock and a profile lock. Other writers wait up to 12 seconds for each lock. A timeout leaves the existing mapping intact. Lock files can remain on disk after the operating system releases the locks.
 
