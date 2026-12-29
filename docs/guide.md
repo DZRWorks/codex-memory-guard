@@ -169,7 +169,7 @@ A personal upgrade can retain several cache directories. The personal installer 
 
 Clients can share a handshake only when their requested protocol version and capabilities agree. An incompatible client gets an initialization error and disconnects. It needs a separate tool connection. This check applies while a handshake is in flight and after it has been cached.
 
-Applying a launcher change takes a registry lock and a profile lock. Other writers wait up to 12 seconds for each lock. A timeout leaves the existing mapping intact. Lock files can remain on disk after the operating system releases the locks.
+Applying a launcher change takes a registry lock and a profile lock. Other writers wait up to 12 seconds for each lock. A timeout leaves the existing mapping intact. Lock files can remain on disk after the operating system releases the locks. A missing registry means there are no saved mappings. An unreadable, linked or malformed registry blocks changes. Restore the existing registry or its access before editing mappings.
 
 Progress tokens are local to each request. Concurrent clients can use the same token without seeing one another's progress. A slow tool or client has its own bounded queue. If the tool cannot accept more data, requests can fail and be retried later. The queue reserves space for callback replies, cancellation and initialization. If even the reserve is exhausted, the transport closes so clients can reconnect.
 
@@ -177,7 +177,9 @@ The daemon starts with a small set of operating system variables. Each backend r
 
 When you change a registered launcher, disconnect existing clients before attaching with the new settings. An active session keeps its original process. The next connection reloads changes to the registration, environment or working directory once it is idle. A new connection cannot reuse a busy process with different settings. New bridges remember the absolute state directory, including the default, so a tool’s own home settings cannot redirect them. An explicit server PATH or working directory takes precedence over any direct npx optimization.
 
-The shared backend runs in a private Windows job or POSIX process group. Stopping that backend also stops children that stay in its job or group. A process that deliberately detaches may outlive a POSIX group. This affects only tools launched through the optional multiplexer.
+The shared backend runs in a private Windows job or POSIX process group. Stopping the backend also stops children that stay in its job or group. On Linux with procfs and pidfd support, shutdown can additionally track same-user descendants of the live launcher that left the group but still hold the backend's stdout pipe. A detached process that cannot be verified may outlive the group. This behavior applies only to tools started through the optional multiplexer.
+
+The audit includes running shared workers confirmed by both the local daemon and the process snapshot. It counts each worker once, including after the first bridge exits. Use `audit --state-dir <directory>` if you chose a custom state location. If the daemon is unavailable, the report can only follow the visible Codex tree. Extra roots identified by this check are for reporting only.
 
 Use this only for stateless services where all clients should see the same data. Sharing a browser, a project-specific tool or a service with private credentials can expose one client's state to another. The local daemon has a separate lifecycle. Review the preview and restore the original mappings before uninstalling.
 
