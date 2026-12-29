@@ -424,6 +424,53 @@ class EnvironmentIsolationTests(unittest.TestCase):
         self.assertFalse(b._cancelled)
         first.send_json.assert_not_called()
 
+    @unittest.skipUnless(os.name == "nt", "Windows Codex client lifetime")
+    def test_client_scoped_bridge_uses_its_own_tool_until_a_daemon_is_ready(self):
+        from cmg.toml_edit import load_config
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            cfg = base / "config.toml"
+            state = base / "state"
+            spec = server("import os,sys,json\n"
+                          "for line in sys.stdin:\n"
+                          " print(json.dumps({'id':json.loads(line)['id'],'result':os.getpid()}),flush=True)")
+            cfg.write_text('[mcp_servers.demo]\ncommand=' + json.dumps(spec["command"]) +
+                           '\nargs=' + json.dumps(spec["args"]) + '\n')
+            script = ROOT / "scripts/codex_memory_guard.py"
+            mux.mux_enable_servers(["demo"], script, cfg, state, True)
+            launch = load_config(cfg)["mcp_servers"]["demo"]
+            code = ("import sys\nfrom unittest.mock import patch\n"
+                    "sys.path.insert(0,sys.argv[1])\n"
+                    "import codex_memory_guard as cli\n"
+                    "with patch('cmg.mux._windows_codex_client',return_value=True,create=True):\n"
+                    " raise SystemExit(cli.main(sys.argv[2:]))\n")
+            cmd = [sys.executable, "-B", "-I", "-c", code, str(script.parent), *launch["args"][3:]]
+            try:
+                first, second = [subprocess.Popen(cmd, cwd=base, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                                   stderr=subprocess.PIPE) for _ in range(2)]
+                def read(client, request):
+                    import queue
+                    result = queue.Queue()
+                    client.stdin.write((json.dumps({"method":"tools/call","id":request}) + "\n").encode())
+                    client.stdin.flush()
+                    threading.Thread(target=lambda: result.put(client.stdout.readline()), daemon=True).start()
+                    return json.loads(result.get(timeout=12))["result"]
+                try:
+                    a, b = read(first, 1), read(second, 1)
+                    self.assertNotEqual(a, b)
+                    self.assertFalse(mux.daemon_info_path(state).exists())
+                    first.stdin.close()
+                    self.assertEqual(first.wait(timeout=8), 0)
+                    self.assertEqual(read(second, 2), b)
+                finally:
+                    for client in (first, second):
+                        client.stdin.close()
+                        client.wait(timeout=8)
+                        client.stdout.close()
+                        client.stderr.close()
+            finally:
+                mux.mux_stop(state)
+
     def test_implicit_state_directory_cannot_be_redirected_by_tool_home(self):
         from cmg.toml_edit import load_config
         with tempfile.TemporaryDirectory() as tmp:

@@ -185,11 +185,30 @@ Use this only for stateless services where all clients should see the same data.
 
 For clients that should use the same server, workspace and credentials, the optional multiplexer can keep one stdio process running. Connected clients share backend state and may receive backend notifications. Give separate processes to clients that need separate account, browser or workspace state.
 
+**Windows Codex users:** open an ordinary terminal outside Codex and start the multiplexer before opening the chats that will share the tool. Leave this terminal open while sharing.
+
+```sh
+python scripts/codex_memory_guard.py mux daemon
+```
+
+Windows can terminate processes launched by a chat when that chat closes. If no independent daemon is available, a Windows Codex bridge starts a private tool for that chat. It does not start a shared service owned by the first chat. Private mode preserves access for other chats but uses more than one process. Auto Clean works without a multiplexer.
+
+Use a second terminal to preview the change and apply it to a compatible tool. Open the clients, then check the reported client count. A registered name alone does not prove the tool is shared.
+
 ```sh
 python scripts/codex_memory_guard.py mux enable sample-tools
 python scripts/codex_memory_guard.py mux enable sample-tools --apply
 python scripts/codex_memory_guard.py mux status
+```
+
+Separate Codex instances can add different temporary executable paths. If their paths differ, the daemon will refuse to reuse a busy worker with a different environment. Only share when the two processes can safely use the same explicit tool PATH and working directory. Keep other tools separate.
+
+After disconnecting the clients, stop the independent daemon when finished. To undo sharing, review and restore the original launcher.
+
+```sh
+python scripts/codex_memory_guard.py mux stop
+python scripts/codex_memory_guard.py mux disable sample-tools
 python scripts/codex_memory_guard.py mux disable sample-tools --apply
 ```
 
-The first command previews the change. Applying it saves the original launcher locally so it can be restored. The daemon listens on loopback. The registry can contain original arguments, and the daemon state contains a local access token. New mappings read environment values from the Codex configuration when the backend starts. Store state and configuration backups in a directory private to your OS account. On Windows, newly created private files inherit the directory's access controls.
+Applying a change saves the original launcher locally so it can be restored. The daemon listens on loopback. The registry can contain original arguments, and the daemon state contains a local access token. New mappings read environment values from the Codex configuration when the backend starts. Store state and configuration backups in a directory private to your OS account. On Windows, newly created private files inherit the directory's access controls.
