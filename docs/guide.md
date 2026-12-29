@@ -201,7 +201,7 @@ python scripts/codex_memory_guard.py mux enable sample-tools --apply
 python scripts/codex_memory_guard.py mux status
 ```
 
-Separate Codex instances can add different temporary executable paths. If their paths differ, the daemon will refuse to reuse a busy worker with a different environment. Only share when the two processes can safely use the same explicit tool PATH and working directory. Keep other tools separate.
+Each bridge supplies its own limited OS environment, including home and temporary directories. A tool's explicit settings take precedence. Separate Codex instances can add different temporary executable paths. The daemon refuses to reuse a busy worker if the launch environments differ. Only share when the two processes can safely use the same explicit tool PATH and working directory. Keep other tools separate.
 
 After disconnecting the clients, stop the independent daemon when finished. To undo sharing, review and restore the original launcher.
 
