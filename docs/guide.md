@@ -135,7 +135,7 @@ The legacy `watch start` command starts a stand-alone monitor independent of Cod
 
 ## Launchers and diagnostics
 
-Use `doctor` to inspect configured launchers. A versioned npx command is eligible for a direct launcher only when a cached package has the same name and exact version. Floating tags such as `@latest`, version ranges, explicit `--package` selections, non-JavaScript executables and ambiguous binaries stay on npx. The configuration editor checks that unrelated settings are unchanged before writing. `doctor --fix-npx` rewrites eligible launcher commands with a local configuration backup. Inspect the preview first. Prefix each command with `python scripts/codex_memory_guard.py`.
+Use `doctor` to inspect configured launchers. A versioned npx command is eligible for a direct launcher only when a cached package has the same name and exact version. Floating tags such as `@latest`, version ranges, explicit `--package` selections, non-JavaScript executables and ambiguous binaries stay on npx. Launches using `--no-install` or relying on local `node_modules/.bin` shims keep the npm launcher so their helper commands remain available. The configuration editor checks that unrelated settings are unchanged before writing. `doctor --fix-npx` rewrites eligible launcher commands with a local configuration backup. Inspect the preview first. Prefix each command with `python scripts/codex_memory_guard.py`.
 
 ## Share a report
 
@@ -153,7 +153,9 @@ The optional multiplexer counts its own attached clients. Concurrent clients use
 
 If a tool asks a chat for input, the multiplexer routes the request to the only identifiable caller. It accepts one reply from that client. If two chats have outstanding calls and the recipient is ambiguous, the tool gets an error. Use an independent server for tools that need concurrent interactive prompts.
 
-Progress tokens are local to each request. Concurrent clients can use the same token without seeing one another's progress. A slow tool or client has its own bounded queue. If the tool cannot accept more data, requests can fail and be retried later.
+Progress tokens are local to each request. Concurrent clients can use the same token without seeing one another's progress. A slow tool or client has its own bounded queue. If the tool cannot accept more data, requests can fail and be retried later. The queue reserves space for callback replies. If even the reserve is exhausted, the transport closes so clients can reconnect.
+
+The daemon starts with a small set of operating system variables. Each backend reads only its own explicit `env` settings on launch. Arbitrary shell variables are not inherited. Servers using `env_vars` for credential forwarding stay on their original transport. If an older version wrapped one, restore it with `mux disable <server> --apply` after reviewing the preview. Do not copy secrets into configuration to enable sharing. The bridge passes its working directory to the local daemon. Use separate servers for different workspaces.
 
 When you change a registered launcher, disconnect existing clients before attaching with the new settings. An active session keeps its original process. The next connection reloads a changed registration once it is idle. An explicit server PATH or working directory takes precedence over any direct npx optimization.
 

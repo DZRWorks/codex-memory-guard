@@ -16,6 +16,6 @@ Settings, backups and local state persist until replaced or removed. To remove t
 
 ## Other services
 
-The optional multiplexer serves local clients on loopback. Connected clients share the selected service's workspace and data. Package managers, Codex, GitHub and independently configured MCP servers may contact their own providers. Their terms and data policies apply separately.
+The optional multiplexer serves local clients on loopback. A bridge passes its working directory to the local daemon. Each backend gets a limited operating system environment and the explicit variables for that server. The bridge does not transmit its environment to the daemon. Keep servers needing forwarded credentials on a direct connection. Connected clients share the selected service's workspace and data. Package managers, Codex, GitHub and independently configured MCP servers may contact their own providers. Their terms and data policies apply separately.
 
 A public GitHub issue is visible to others. If you choose to file one, the project receives what you include, subject to GitHub's retention and privacy controls. Do not include configuration, credentials or private logs. For privacy questions and private security reports see [support](SUPPORT.md).
