@@ -760,6 +760,51 @@ class EnvironmentIsolationTests(unittest.TestCase):
                     first.send_json.assert_not_called()
                     backend.shutdown()
 
+    def test_roots_change_routes_only_to_its_sender(self):
+        for busy in (False, True):
+            with self.subTest(busy=busy):
+                backend = mux.SharedMcpBackend("workspaces", {})
+                backend.ensure_started = Mock()
+                backend._write_backend = Mock(return_value=True)
+                first, second = Mock(client_id=1), Mock(client_id=2)
+                backend.attach_client(first)
+                backend.attach_client(second)
+                if busy:
+                    backend.handle_client_message(second, {"method": "tools/call", "id": 5})
+                backend.handle_client_message(first, {"method": "notifications/roots/list_changed"})
+                callback = {"id": "roots", "method": "roots/list"}
+                backend._dispatch_backend_message(callback)
+                first.send_json.assert_called_once()
+                second.send_json.assert_not_called()
+                forwarded = first.send_json.call_args.args[0]
+                reply = {"id": forwarded["id"], "result": {"roots": [{"uri": "file:///one"}]}}
+                backend._write_backend.reset_mock()
+                backend.handle_client_message(second, reply)
+                backend._write_backend.assert_not_called()
+                backend.handle_client_message(first, reply)
+                backend._write_backend.assert_called_once_with({**reply, "id": "roots"})
+                backend.shutdown()
+
+    def test_conflicting_or_departing_roots_owner_invalidates_shared_workspace(self):
+        for conflict in (False, True):
+            with self.subTest(conflict=conflict):
+                backend = mux.SharedMcpBackend("workspaces", {})
+                backend.ensure_started = Mock()
+                backend._write_backend = Mock(return_value=True)
+                first, second = Mock(client_id=1), Mock(client_id=2)
+                backend.attach_client(first)
+                backend.attach_client(second)
+                proc = backend._proc = Mock()
+                change = {"method": "notifications/roots/list_changed"}
+                backend.handle_client_message(first, change)
+                if conflict:
+                    backend.handle_client_message(second, change)
+                else:
+                    backend.detach_client(first.client_id)
+                proc.stop_tree.assert_called_once_with()
+                second.close.assert_called_once()
+                self.assertEqual(backend.status_dict()["attached_clients"], 0)
+
     def test_rejected_workspace_notification_invalidates_a_stalled_transport(self):
         backend = mux.SharedMcpBackend("full", {})
         backend.ensure_started = Mock()
