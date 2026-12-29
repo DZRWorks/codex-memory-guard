@@ -118,7 +118,7 @@ python scripts/codex_memory_guard.py watch stop
 python scripts/codex_memory_guard.py watch autostart disable
 ```
 
-To remove installed plugin files and registration, run `python scripts/codex_memory_guard.py uninstall` from a separate extracted release. Restore any custom `mux` mappings before uninstalling. Local logs and existing backups may remain on disk.
+To remove installed plugin files and registration, run `python scripts/codex_memory_guard.py uninstall` from a separate extracted release. Restore custom `mux` mappings before uninstalling. Personal uninstall refuses to remove files while a tool in the active configuration still depends on that copy. Run `python scripts/codex_memory_guard.py mux disable` for a preview and use `mux disable <server> --apply` with the original configuration and state directory to restore the selected launcher. Check for skipped entries. Changing a launcher by hand or choosing a different configuration prevents automatic restoration over those edits. Local logs and existing backups may remain on disk.
 
 ## Manual process cleanup
 
@@ -153,9 +153,9 @@ The optional multiplexer counts its own attached clients. Concurrent clients use
 
 If a tool asks a chat for input, the multiplexer routes the request to the only identifiable caller. It accepts one reply from that client. If two chats have outstanding calls and the recipient is ambiguous, the tool gets an error. Use an independent server for tools that need concurrent interactive prompts.
 
-Progress tokens are local to each request. Concurrent clients can use the same token without seeing one another's progress. A slow tool or client has its own bounded queue. If the tool cannot accept more data, requests can fail and be retried later. The queue reserves space for callback replies. If even the reserve is exhausted, the transport closes so clients can reconnect.
+Progress tokens are local to each request. Concurrent clients can use the same token without seeing one another's progress. A slow tool or client has its own bounded queue. If the tool cannot accept more data, requests can fail and be retried later. The queue reserves space for callback replies, cancellation and initialization. If even the reserve is exhausted, the transport closes so clients can reconnect.
 
-The daemon starts with a small set of operating system variables. Each backend reads only its own explicit `env` settings on launch. Arbitrary shell variables are not inherited. Servers using `env_vars` for credential forwarding stay on their original transport. If an older version wrapped one, restore it with `mux disable <server> --apply` after reviewing the preview. Do not copy secrets into configuration to enable sharing. The bridge passes its working directory to the local daemon. Use separate servers for different workspaces.
+The daemon starts with a small set of operating system variables. Each backend reads only its own explicit `env` settings on launch. Arbitrary shell variables are not inherited. Servers using `env_vars` for credential forwarding stay on their original transport. If an older version wrapped one, restore it with `mux disable <server> --apply` after reviewing the preview. Do not copy secrets into configuration to enable sharing. The bridge supplies its own working directory and executable search path over loopback. These defaults stay in memory, and explicit server settings take precedence. Use separate servers for different workspaces.
 
 When you change a registered launcher, disconnect existing clients before attaching with the new settings. An active session keeps its original process. The next connection reloads a changed registration once it is idle. An explicit server PATH or working directory takes precedence over any direct npx optimization.
 
