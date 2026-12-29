@@ -20,7 +20,7 @@ In a new local chat, ask **“Use Codex Memory Guard to report aggregate memory 
 
 ### Opt into Windows monitoring
 
-Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.6 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.6`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
+Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.7 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.7`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
 
 ```shell
 python scripts/codex_memory_guard.py watch autostart enable
@@ -152,6 +152,8 @@ The plugin has no telemetry endpoint. The audit, cleanup preview and share repor
 The optional multiplexer counts its own attached clients. Concurrent clients use one daemon per state directory. A stop request needs an authenticated response. If that fails, the command leaves the saved state and any process occupying the recorded PID alone. Its built-in idle check can stop the shared backend when no client remains and the backend has been idle for ten minutes. It checks about every ten seconds. A new connection can start the backend again. The desktop watcher does not have an equivalent client count for unrelated processes, so it does not close them.
 
 If a tool asks a chat for input, the multiplexer routes the request to the only identifiable caller. It accepts one reply from that client. If two chats have outstanding calls and the recipient is ambiguous, the tool gets an error. Use an independent server for tools that need concurrent interactive prompts.
+
+After a cancellation is queued, the shared service stops waiting for a result from that request. Late replies cannot complete a subsequent call that uses the same client ID. Cancellation does not undo work that a server has already performed.
 
 Progress tokens are local to each request. Concurrent clients can use the same token without seeing one another's progress. A slow tool or client has its own bounded queue. If the tool cannot accept more data, requests can fail and be retried later. The queue reserves space for callback replies, cancellation and initialization. If even the reserve is exhausted, the transport closes so clients can reconnect.
 
