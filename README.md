@@ -24,7 +24,9 @@ If you open several Codex conversations, you may end up with several copies of t
 <a href="docs/benchmark.md"><picture><source media="(max-width: 600px)" srcset="assets/auto-clean-compact.svg"><img src="assets/auto-clean.svg" alt="One Windows test. Private working set fell from 51.52 MiB to 0.01 MiB after a minute idle and reached 14.03 MiB after one tool call. All three servers responded."></picture></a>
 </p>
 
-In this [three-session test](docs/benchmark.md), the first call after trimming took **742 ms** versus **254 ms** before. Pages can return on demand. The process kept its allocations, and system-wide available RAM did not rise by the full working-set reduction.
+In this [three-session test](docs/benchmark.md#three-controlled-playwright-sessions), the first call after trimming took **742 ms** versus **254 ms** before. Pages can return on demand. The process kept its allocations, and system-wide available RAM did not rise by the full working-set reduction.
+
+**What happens during daily use?** On [one Windows PC over nearly 22 hours](docs/benchmark.md#one-windows-pc-over-21-hours-and-49-minutes), Auto Clean ran seven times and stopped zero tools. The measured working-set decrease ranged from 18.82 to 250.90 MiB per cleanup. Available system RAM rose in four of those seven checks.
 
 ## Quick start
 
@@ -45,7 +47,7 @@ For optional Windows monitoring, ask **“Use the installed Codex Memory Guard t
 
 **Windows 10 or 11 · Python 3.11+ · No packages to install**
 
-[Download the ZIP](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.3.4/codex-memory-guard-2.3.4.zip), extract it, then open a terminal in the folder containing `scripts`. See what your tools use before changing anything.
+[Download the ZIP](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.3.5/codex-memory-guard-2.3.5.zip), extract it, then open a terminal in the folder containing `scripts`. See what your tools use before changing anything.
 
 ```shell
 python scripts/codex_memory_guard.py audit --share

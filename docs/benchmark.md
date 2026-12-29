@@ -2,6 +2,28 @@
 
 [README](../README.md) · [Selection rules](guide.md#selection-rules)
 
+## One Windows PC over 21 hours and 49 minutes
+
+With v2.3.4 running alongside ordinary Codex work, the desktop watcher recorded seven automatic cleanup cycles. **It trimmed 26 process working sets and stopped zero tools.** A process can appear in more than one cycle. The watcher used the real Windows memory counters and its default thresholds.
+
+![Seven working-set reductions, from 18.82 to 250.90 MiB per cycle. Available system RAM rose in four cycles and fell in three.](../assets/windows-observation.svg)
+
+| Cleanup | Processes trimmed | Private working set decrease (MiB) | System RAM available, change (MiB) |
+| ---: | ---: | ---: | ---: |
+| 1 | 5 | 250.90 | +2.41 |
+| 2 | 4 | 167.95 | +15.50 |
+| 3 | 5 | 247.20 | -43.18 |
+| 4 | 4 | 205.18 | -68.53 |
+| 5 | 4 | 206.74 | +6.41 |
+| 6 | 3 | 154.85 | -1.91 |
+| 7 | 1 | 18.82 | +44.84 |
+
+The seven immediate reductions add up to **1,251.64 MiB**. Windows can load pages again when a tool resumes. Adding the drops tells us how much the working sets changed across these events. It cannot tell us how much RAM stayed available.
+
+Other applications were running. System-wide available RAM rose four times and fell three times during the same measurements. These observations cannot establish a system-wide memory gain or a speedup. Only aggregate counts and memory deltas are included here.
+
+## Three controlled Playwright sessions
+
 We tested Auto Clean with three temporary Codex threads on Windows. Each thread had its own local Playwright MCP process. The oldest process kept its connection after a working-set trim. Its first request after the trim was slower.
 
 ![Before trimming, after a minute idle and after the next request](../assets/auto-clean.svg)
@@ -41,6 +63,21 @@ This is one run. The oldest server was always called first. Request order, the l
 - The harness called the production watch cycle at process ages of approximately 342, 473 and 601 seconds. It supplied the isolated configuration and used the actual machine's memory counters. The normal age, pressure, inactivity, identity and two-newest protections stayed on. The first two checks made no change.
 - Windows accepted one trim at 601 seconds. The two newer servers were controls. All three responded again. The test app-server and all its descendants exited at the end.
 - These checks establish the behavior of one Auto Clean cycle. The desktop launch trigger, single-instance lock and exit handling were tested separately. Neither an unchanged PID nor a lower working set proves a system-wide speedup.
+
+## Repeat check with v2.3.5
+
+We ran a second check with three fresh Codex sessions and real Playwright MCP servers. This time the test supplied a **simulated available RAM value of 10%** to exercise the pressure threshold without exhausting the host. It used real elapsed time, activity counters, process identities, Windows working-set requests and tool calls. Only the oldest test process could receive a trim.
+
+The first three observations at 11, 245 and 425 seconds made no change. At 605 seconds the oldest process used **51.04 MiB** of private working set. Commit did not change during the trim.
+
+| Measurement (MiB) | Oldest | Middle | Newest |
+| --- | ---: | ---: | ---: |
+| First sample after the trim | 0.01 | 51.31 | 50.76 |
+| One minute later | 0.02 | 51.36 | 50.80 |
+| After one tool call | 13.85 | 52.73 | 52.43 |
+| After three more calls | 15.53 | 53.32 | 53.45 |
+
+All three original servers still answered. On the oldest one the discovery and call pair took 354 ms at baseline, 825 ms on first reuse and 256–296 ms on the next three runs. The other two had unusually slow baseline calls (1,619 and 1,266 ms). This run verifies continued connectivity. It cannot isolate the source of the latency difference.
 
 ## Separate test of automatic process exit
 
