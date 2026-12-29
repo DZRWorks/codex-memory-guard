@@ -5,6 +5,7 @@
 - Preserve following tables and multiline values during plugin removal and launcher updates. Validate the intended change before replacing the configuration.
 - Deliver interactive server requests to one client. Reject ambiguous routes and ignore duplicate or unrelated replies.
 - Stop the shared tool's own process group on POSIX and its private job on Windows. A child inheriting standard output no longer blocks shutdown.
+- Wait for the multiplexer to release its lock and remove its status file before reporting a successful stop.
 - Leave non-JavaScript npm executables and unrecognized interpreter options on their original launcher.
 
 ## 2.3.4 — 2026-12-28

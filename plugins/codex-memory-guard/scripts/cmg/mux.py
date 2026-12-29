@@ -105,8 +105,10 @@ def _is_daemon_alive(info: Optional[dict]) -> bool:
         return False
 
 
-def _send_control_command(cmd_type: str, state_dir: Optional[Path] = None, extra: Optional[dict] = None) -> Optional[dict]:
-    info = load_daemon_info(state_dir)
+def _send_control_command(cmd_type: str, state_dir: Optional[Path] = None, extra: Optional[dict] = None,
+                          *, info: Optional[dict] = None) -> Optional[dict]:
+    if info is None:
+        info = load_daemon_info(state_dir)
     if not info:
         return None
     host = info.get("host", "127.0.0.1")
@@ -681,13 +683,28 @@ class McpMuxDaemon:
                 pass
         for b in backends:
             b.shutdown()
-        # Clean up daemon.json only if it belongs to us
-        info = load_daemon_info(self.state_dir)
-        if info and info.get("pid") == os.getpid() and info.get("token") == self.token:
+        # A Windows reader or scanner can briefly prevent deletion. Retry only
+        # while holding the owner lock and recheck the nonce on every attempt.
+        path = daemon_info_path(self.state_dir)
+        for attempt in range(21):
+            if attempt:
+                time.sleep(0.05)
+            info = load_daemon_info(self.state_dir)
+            if info is None:
+                try:
+                    path.stat()
+                except FileNotFoundError:
+                    return
+                except OSError:
+                    pass
+                continue
+            if info.get("pid") != os.getpid() or info.get("token") != self.token:
+                return
             try:
-                daemon_info_path(self.state_dir).unlink(missing_ok=True)
-            except OSError:
-                pass
+                path.unlink(missing_ok=True)
+                return
+            except PermissionError:
+                continue
 
     def _idle_reaper_loop(self) -> None:
         while not self._stop_event.wait(10.0):
@@ -1047,15 +1064,27 @@ def mux_stop(state_dir: Optional[Path] = None) -> dict:
     info = load_daemon_info(state_dir)
     if not info:
         return {"stopped": False, "reason": "daemon not running"}
-    resp = _send_control_command("shutdown", state_dir=state_dir)
+    resp = _send_control_command("shutdown", state_dir=state_dir, info=info)
     if not resp or not resp.get("ok"):
         # A saved PID may have been recycled. Never terminate or erase state
         # when the authenticated control channel cannot confirm ownership.
         return {"stopped": False, "reason": "daemon did not acknowledge shutdown"}
     deadline = time.monotonic() + 6.0
     while time.monotonic() < deadline:
-        current = load_daemon_info(state_dir)
-        if not current or current.get("token") != info.get("token"):
-            return {"stopped": True, "method": "graceful"}
+        # An unreadable record is not proof of shutdown. Do not race cleanup
+        # by reopening daemon.json before its owner has released the lock.
+        path = daemon_info_path(state_dir)
+        with try_lock(path.parent / "daemon.lock") as released:
+            if released:
+                try:
+                    path.stat()
+                except FileNotFoundError:
+                    return {"stopped": True, "method": "graceful"}
+                except OSError:
+                    pass
+                else:
+                    current = load_daemon_info(state_dir)
+                    if current and current.get("token") != info.get("token"):
+                        return {"stopped": False, "reason": "another daemon registered"}
         time.sleep(0.05)
     return {"stopped": False, "reason": "shutdown pending"}

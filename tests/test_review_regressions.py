@@ -472,6 +472,58 @@ class MuxLifecycleTests(unittest.TestCase):
                 other.stdin.close()
                 other.wait(timeout=5)
 
+    def test_cleanup_retries_a_sharing_violation_while_it_owns_the_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            daemon = mux.McpMuxDaemon(state)
+            daemon.start()
+            path = mux.daemon_info_path(state)
+            unlink = Path.unlink
+            attempts = []
+
+            def transient(file, *args, **kwargs):
+                if file == path:
+                    attempts.append(1)
+                    if len(attempts) == 1:
+                        raise PermissionError("temporarily open")
+                return unlink(file, *args, **kwargs)
+
+            with patch.object(Path, "unlink", transient):
+                daemon.stop()
+            self.assertEqual(len(attempts), 2)
+            self.assertFalse(path.exists())
+
+    def test_a_failed_state_read_is_not_a_shutdown_receipt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            path = mux.daemon_info_path(state)
+            info = {"host": "127.0.0.1", "token": "fixture", "port": 1}
+            mux._write_private_json(path, info)
+            with patch.object(mux, "_send_control_command", return_value={"ok": True}), \
+                    patch.object(mux, "load_daemon_info", side_effect=[info, None]), \
+                    patch.object(mux.time, "monotonic", side_effect=[0, 1, 7]), \
+                    patch.object(mux.time, "sleep"):
+                self.assertFalse(mux.mux_stop(state)["stopped"])
+            self.assertTrue(path.is_file())
+
+    def test_shutdown_acknowledgment_waits_for_the_daemon_lock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            path = mux.daemon_info_path(state)
+            info = {"host": "127.0.0.1", "token": "fixture", "port": 1}
+            mux._write_private_json(path, info)
+
+            def ack(*args, **kwargs):
+                path.unlink()
+                return {"ok": True}
+
+            with mux.try_lock(path.parent / "daemon.lock") as owned, \
+                    patch.object(mux, "_send_control_command", side_effect=ack), \
+                    patch.object(mux.time, "monotonic", side_effect=[0, 1, 7]), \
+                    patch.object(mux.time, "sleep"):
+                self.assertTrue(owned)
+                self.assertFalse(mux.mux_stop(state)["stopped"])
+
     def test_parallel_processes_discover_one_live_daemon(self):
         # Exercise real independent CLI bridges without user data or shared services.
         with tempfile.TemporaryDirectory() as tmp:
