@@ -79,6 +79,14 @@ The first three observations at 11, 245 and 425 seconds made no change. At 605 s
 
 All three original servers still answered. On the oldest one the discovery and call pair took 354 ms at baseline, 825 ms on first reuse and 256–296 ms on the next three runs. The other two had unusually slow baseline calls (1,619 and 1,266 ms). This run verifies continued connectivity. It cannot isolate the source of the latency difference.
 
+## After four more tool calls
+
+In a separate [v2.3.7 Windows test](https://github.com/DZRWorks/codex-memory-guard/releases/tag/v2.3.7), three Codex sessions ran real Playwright MCP servers. The test fed Auto Clean a simulated reading of 10% available RAM. Actual availability at the trim was 19.41%. The oldest process was 603.8 seconds old. Its private working set had already fallen from 73.71 to 51.21 MiB before Auto Clean took any action.
+
+![Private working sets at startup, before and after trimming, and after one and four tool calls](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.3.7/windows-reuse.png)
+
+Only the oldest server was trimmed. It measured 0.02 MiB one minute later, 13.84 MiB after one call and 15.85 MiB after four calls. The two untouched servers ended at 53.77 and 53.69 MiB. All twelve calls succeeded with the original processes. Committed memory did not change at the trim. This single observation measures working sets, without establishing a lasting change in system RAM.
+
 ## Separate test of automatic process exit
 
 The optional multiplexer owns the child process it starts and can count attached clients. We attached two isolated clients to one local Playwright MCP server. With one client still connected after the idle timeout, the backend stayed alive and answered a ping and a list request for 25 tools. After the final disconnect the backend exited automatically. The next client received a fresh backend and discovered all 25 tools again.
