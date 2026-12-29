@@ -153,7 +153,9 @@ The optional multiplexer counts its own attached clients. Concurrent clients use
 
 If a tool asks a chat for input, the multiplexer routes the request to the only identifiable caller. It accepts one reply from that client. If two chats have outstanding calls and the recipient is ambiguous, the tool gets an error. Use an independent server for tools that need concurrent interactive prompts.
 
-After a cancellation is queued, the shared service stops waiting for a result from that request. Late replies cannot complete a subsequent call that uses the same client ID. Cancellation does not undo work that a server has already performed.
+After cancellation, the old request ID cannot complete a new call. Until the backend confirms completion, prompts without a known owner are rejected. If the next call arrives while a cancellation is still unconfirmed, the multiplexer restarts the idle stateless backend and reinitializes it before sending that new call. It does not replay the cancelled action. When another call or prompt is live, retry after it finishes. Cancellation cannot undo external work the tool has already performed.
+
+Applying a launcher change takes a registry lock and a profile lock. Other writers wait up to 12 seconds for each lock. A timeout leaves the existing mapping intact. Lock files can remain on disk after the operating system releases the locks.
 
 Progress tokens are local to each request. Concurrent clients can use the same token without seeing one another's progress. A slow tool or client has its own bounded queue. If the tool cannot accept more data, requests can fail and be retried later. The queue reserves space for callback replies, cancellation and initialization. If even the reserve is exhausted, the transport closes so clients can reconnect.
 
