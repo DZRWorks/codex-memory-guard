@@ -108,7 +108,7 @@ Status and rotating logs are stored locally under `~/.codex/memory-guard/`. A pa
 
 The installer uses a per-user [Task Scheduler event trigger](https://learn.microsoft.com/en-us/windows/win32/taskschd/eventtrigger-subscription) on AppModel-Runtime Admin event 201 for Codex. Windows may ask for approval when registering or removing the task. Run setup from a normal terminal. The watcher refuses elevated automatic execution. The [built-in Administrator exception](https://learn.microsoft.com/en-us/windows/win32/taskschd/taskschedulerschema-runlevel-principaltype-element) requires the existing Explorer shell to open a user shortcut. Task Scheduler then tracks only the Explorer handoff. On the test machine that handoff returned 1 even with a live watcher. Use the PID and most recent cycle to verify.
 
-The watcher follows the desktop main process and exits when it ends. Closing a window may leave Codex running in the tray. A stand-alone CLI session cannot start the desktop watcher. The monitor does not change the original Codex launcher.
+The watcher follows the desktop main process and exits when it ends. Closing a window may leave Codex running in the tray. A stand-alone CLI session cannot start the desktop watcher. The monitor does not change the original Codex launcher. A task or event trigger disabled in Task Scheduler stays disabled. You can still remove it from the matching installation.
 
 ## Stop or uninstall
 
@@ -164,6 +164,10 @@ The bridge keeps the directory selected by the host, including when a server use
 New registrations use isolated Python mode for the bridge. A server can still receive its own Python environment. To update an older bridge or change the restart setting, restore and re-enable the server with the original profile and state directory.
 
 Starting in 2.3.7, a new native mapping uses a small launcher in `$CODEX_HOME/memory-guard`. It looks for one enabled copy in the original marketplace after each upgrade. If the plugin is disabled, missing or ambiguous, the launcher stops without guessing a version. Older mappings keep their original path. To migrate them, preview `mux disable <server>`, restore with `--apply`, then preview and apply `mux enable <server>` from the new installation. Use the original profile and state directory throughout.
+
+A personal upgrade can retain several cache directories. The personal installer records its chosen version in `memory-guard/personal-runtime.txt` and refreshes its managed bridge. The bridge checks the selected manifest and script before launching. Other marketplaces still require a unique cache version. If your personal upgrade stops because another file occupies a managed path, inspect the conflict locally. Do not remove arbitrary cache directories.
+
+Clients can share a handshake only when their requested protocol version and capabilities agree. An incompatible client gets an initialization error and disconnects. It needs a separate tool connection. This check applies while a handshake is in flight and after it has been cached.
 
 Applying a launcher change takes a registry lock and a profile lock. Other writers wait up to 12 seconds for each lock. A timeout leaves the existing mapping intact. Lock files can remain on disk after the operating system releases the locks.
 
