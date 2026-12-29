@@ -2,7 +2,7 @@
 
 [Quick start](../README.md#quick-start) · [Measured results](benchmark.md) · [中文](zh-CN.md)
 
-The examples use Python 3.11 or newer. Run Python commands from the plugin folder. The automatic desktop features are for the packaged Windows Codex desktop app. CLI audits are also available on macOS and Linux. POSIX reports use resident memory, which differs from Windows private working set.
+The examples use Python 3.11 or newer. Run Python commands from the plugin folder. The automatic desktop features are for the packaged Windows Codex desktop app. CLI audits are also available on macOS and Linux. On macOS and Linux, `audit --share` reports resident memory in `rss_gb`, virtual address space in `virtual_size_gb`, and duplicate RSS in `duplicate_rss_mb`. Shared pages can be counted in more than one process. An untouched virtual reservation can be large while using very little RAM. From 2.3.6 onward, POSIX exports omit the Windows private working set and process commit fields. Update scripts that assumed those keys exist on every platform.
 
 ## Native marketplace
 
@@ -20,7 +20,7 @@ In a new local chat, ask **“Use Codex Memory Guard to report aggregate memory 
 
 ### Opt into Windows monitoring
 
-Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.5 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.5`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
+Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.6 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.6`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
 
 ```shell
 python scripts/codex_memory_guard.py watch autostart enable
@@ -152,6 +152,10 @@ The plugin has no telemetry endpoint. The audit, cleanup preview and share repor
 The optional multiplexer counts its own attached clients. Concurrent clients use one daemon per state directory. A stop request needs an authenticated response. If that fails, the command leaves the saved state and any process occupying the recorded PID alone. Its built-in idle check can stop the shared backend when no client remains and the backend has been idle for ten minutes. It checks about every ten seconds. A new connection can start the backend again. The desktop watcher does not have an equivalent client count for unrelated processes, so it does not close them.
 
 If a tool asks a chat for input, the multiplexer routes the request to the only identifiable caller. It accepts one reply from that client. If two chats have outstanding calls and the recipient is ambiguous, the tool gets an error. Use an independent server for tools that need concurrent interactive prompts.
+
+Progress tokens are local to each request. Concurrent clients can use the same token without seeing one another's progress. A slow tool or client has its own bounded queue. If the tool cannot accept more data, requests can fail and be retried later.
+
+When you change a registered launcher, disconnect existing clients before attaching with the new settings. An active session keeps its original process. The next connection reloads a changed registration once it is idle. An explicit server PATH or working directory takes precedence over any direct npx optimization.
 
 The shared backend runs in a private Windows job or POSIX process group. Stopping that backend also stops children that stay in its job or group. A process that deliberately detaches may outlive a POSIX group. This affects only tools launched through the optional multiplexer.
 
