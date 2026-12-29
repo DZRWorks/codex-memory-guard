@@ -70,6 +70,51 @@ class PersistenceTests(unittest.TestCase):
                         self.assertEqual(result.applied_fixes, [])
                         self.assertEqual(cfg.read_bytes(), before)
 
+    def test_project_bin_wins_over_an_identical_global_package(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            global_root = base / "global" / "node_modules"
+            global_pkg = global_root / "demo-mcp"
+            global_pkg.mkdir(parents=True)
+            project = base / "local"
+            nested = project / "src"
+            nested.mkdir(parents=True)
+            meta = {"name": "demo-mcp", "version": "1.0.0", "bin": {"demo-mcp": "./entry.js"}}
+            for folder, source in ((global_pkg, "other"), (project, "project")):
+                (folder / "package.json").write_text(json.dumps(meta))
+                (folder / "entry.js").write_text(f"console.log('{source}')")
+            self.assertFalse((project / "node_modules").exists())
+            cfg = base / "config.toml"
+            cfg.write_text('[mcp_servers.demo]\ncommand = "npx"\nargs = ["demo-mcp","--stdio"]\n')
+            original = cfg.read_bytes()
+            spec = load_config(cfg)["mcp_servers"]["demo"]
+            with patch.object(Path, "cwd", return_value=nested):
+                report = run_doctor(cfg, fix_npx=True, search_roots=[global_root], node_exe="node")
+            self.assertEqual(report.applied_fixes, [])
+            self.assertEqual(cfg.read_bytes(), original)
+            backend = mux.SharedMcpBackend("demo", dict(spec, client_cwd=str(nested)))
+            with patch("cmg.doctor._candidate_node_modules_roots", return_value=[global_root]), \
+                    patch("cmg.mux.shutil.which", side_effect=lambda name, **kw: name):
+                cmd, _, cwd = backend._build_launch_command()
+            self.assertEqual(cmd, ["npx", "demo-mcp", "--stdio"])
+            self.assertEqual(cwd, str(nested))
+
+    def test_local_npm_selection_is_checked_before_global_install(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            cfg = base / "config.toml"
+            cfg.write_text('[mcp_servers.demo]\ncommand = "npx"\nargs = ["demo-mcp"]\n')
+            before = cfg.read_bytes()
+            for manifest in ['{"name":"demo-mcp","bin":"entry.js"}', '{"directories":{"bin":"bin"}}',
+                             '{"workspaces":["packages/*"]}', '{invalid']:
+                with self.subTest(manifest=manifest), patch.object(Path, "cwd", return_value=base), \
+                        patch("cmg.doctor.install_npm_package_globally", return_value=(False, "")) as install:
+                    (base / "package.json").write_text(manifest)
+                    report = run_doctor(cfg, fix_npx=True, install_global=True, search_roots=[], node_exe="node")
+                    install.assert_not_called()
+                    self.assertEqual(report.applied_fixes, [])
+                    self.assertEqual(before, cfg.read_bytes())
+
     def test_explicit_npx_executable_keeps_both_original_launchers(self):
         with tempfile.TemporaryDirectory() as tmp:
             nm = Path(tmp) / "node_modules"

@@ -137,7 +137,7 @@ The legacy `watch start` command starts a stand-alone monitor independent of Cod
 
 ## Launchers and diagnostics
 
-Use `doctor` to inspect configured launchers. A versioned npx command is eligible for a direct launcher only when a cached package has the same name and exact version. Floating tags such as `@latest`, version ranges, explicit `--package` selections, non-JavaScript executables and ambiguous binaries stay on npx. Launches using `--no-install` or relying on local `node_modules/.bin` shims keep the npm launcher so their helper commands remain available. The configuration editor checks that unrelated settings are unchanged before writing. `doctor --fix-npx` rewrites eligible launcher commands with a local configuration backup. Inspect the preview first. Prefix each command with `python scripts/codex_memory_guard.py`.
+Use `doctor` to inspect configured launchers. A versioned npx command is eligible for a direct launcher only when a cached package has the same name and exact version. Floating tags such as `@latest`, version ranges, explicit `--package` selections, non-JavaScript executables and ambiguous binaries stay on npx. Run the preview in the project that starts the server. Project-declared executables, workspaces, local package copies, `.npmrc`, `node_modules/.bin` or `--no-install` keep the original npm launcher. If the same configuration serves different projects, keep npx so each can select its own tool. The configuration editor checks that unrelated settings are unchanged before writing. `doctor --fix-npx` rewrites eligible launcher commands with a local configuration backup. Inspect the preview first. Prefix each command with `python scripts/codex_memory_guard.py`.
 
 ## Share a report
 
