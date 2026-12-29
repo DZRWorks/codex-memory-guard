@@ -20,7 +20,7 @@ In a new local chat, ask **“Use Codex Memory Guard to report aggregate memory 
 
 ### Opt into Windows monitoring
 
-Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.10 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.10`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
+Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.11 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.11`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
 
 ```shell
 python scripts/codex_memory_guard.py watch autostart enable
@@ -168,7 +168,7 @@ The optional multiplexer counts its own attached clients. Concurrent clients use
 
 If a tool asks a chat for input, the multiplexer routes the request to the only identifiable caller. It accepts one reply from that client. If two chats have outstanding calls and the recipient is ambiguous, the tool gets an error. Use an independent server for tools that need concurrent interactive prompts.
 
-A cancelled request cannot complete a new call. Until the tool confirms completion, the multiplexer rejects prompts with no clear owner. If a new call arrives while other work is active, wait until that work has finished. When the backend is idle but the cancellation is still unconfirmed, the next call reports a session reset and all attached clients disconnect. Reconnect and restore any required state before retrying. The cancelled action is never replayed. Cancellation cannot undo work already performed.
+When a client disconnects, the multiplexer asks the server to cancel only that client's unfinished calls. Shared initialization can finish for the other clients. A cancelled request cannot complete a new call. Until the tool confirms completion, the multiplexer rejects prompts with no clear owner. If a new call arrives while other work is active, wait until that work has finished. When the backend is idle but the cancellation is still unconfirmed, the next call reports a session reset and all attached clients disconnect. Reconnect and restore any required state before retrying. The cancelled action is never replayed. Cancellation cannot undo work already performed.
 
 For a service that can safely start empty, explicitly choose `mux enable sample-tools --stateless` when registering it. Preview first, then repeat with `--apply`. Only that setting allows a transparent restart and a new handshake before the next unsent call. An active resource subscription still requires reconnection. Keep browsers and other tools with session state on their own connections.
 
