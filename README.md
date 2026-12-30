@@ -1,71 +1,67 @@
-<p align="center"><img src="plugins/codex-memory-guard/assets/icon.svg" width="72" alt=""></p>
+<p align="center"><img src="plugins/codex-memory-guard/assets/icon.svg" width="68" alt=""></p>
 
-<h1 align="center">Codex Memory Guard</h1>
+<h1 align="center">Codex RAM Guard</h1>
 
-<p align="center"><strong>Trim RAM used by idle MCP servers on Windows without closing your Codex chats.</strong></p>
-
-<p align="center">
-  <a href="https://github.com/DZRWorks/codex-memory-guard/releases/latest"><img src="https://img.shields.io/github/v/release/DZRWorks/codex-memory-guard?label=release&color=00795d" alt="Latest release"></a>
-  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/Python-3.11%2B-336b99" alt="Python 3.11 or later"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-485564" alt="MIT License"></a>
-</p>
+<p align="center"><strong>Find duplicate MCP servers and trim idle RAM on Windows without closing your Codex chats.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/DZRWorks/codex-memory-guard/releases/latest"><strong>Download</strong></a> ·
-  <a href="#quick-start">Setup</a> ·
-  <a href="docs/benchmark.md">Results</a> ·
+  <a href="#native-codex-installation"><strong>Install in Codex</strong></a> ·
+  <a href="https://github.com/DZRWorks/codex-memory-guard/releases/latest">Download ZIP</a> ·
+  <a href="docs/benchmark.md#four-chats-on-windows">Test results</a> ·
   <a href="docs/guide.md">Guide</a> ·
   <a href="docs/zh-CN.md">中文</a>
 </p>
 
-If you open several Codex conversations, you may end up with several copies of the same local tool. An old Playwright process can still serve a chat. **Auto Clean keeps the process alive** and asks Windows to reduce its working set when available RAM is low.
+Open several Codex chats with Playwright and you may see several copies of `node.exe` in Task Manager. Which ones can you safely trim? **Codex RAM Guard** checks which tools are still busy, protects recent copies and reports why it skipped a process.
 
 <p align="center">
-<a href="docs/benchmark.md"><picture><source media="(max-width: 600px)" srcset="assets/auto-clean-compact.svg"><img src="assets/auto-clean.svg" alt="One Windows test. Private working set fell from 51.52 MiB to 0.01 MiB after a minute idle and reached 14.03 MiB after one tool call. All three servers responded."></picture></a>
+  <a href="docs/benchmark.md#four-chats-on-windows"><picture><source media="(max-width: 600px)" srcset="assets/four-chats-compact.svg"><img src="assets/four-chats.svg" width="960" alt="Four real Codex chats on Windows. With a simulated low-memory signal, one idle Playwright worker fell from 51.36 MiB to 0.47 MiB after a minute, then reached 16.21 MiB after four calls. All 16 follow-up calls succeeded."></picture></a>
 </p>
 
-In this [three-session test](docs/benchmark.md#three-controlled-playwright-sessions), the first call after trimming took **742 ms** versus **254 ms** before. Pages can return on demand. The process kept its allocations, and system-wide available RAM did not rise by the full working-set reduction.
-
-[Which tools does Auto Clean skip?](docs/benchmark.md#four-chats-with-recent-activity) In a controlled four-chat test, the worker used seven seconds earlier stayed untouched. All 16 follow-up calls succeeded.
-
-**What happens during daily use?** On [one Windows PC over nearly 22 hours](docs/benchmark.md#one-windows-pc-over-21-hours-and-49-minutes), Auto Clean ran seven times and stopped zero tools. The measured working-set decrease ranged from 18.82 to 250.90 MiB per cleanup. Available system RAM rose in four of those seven checks.
+In this [four-chat test](docs/benchmark.md#four-chats-on-windows), a tool used seven seconds earlier stayed untouched. Windows can load pages back on demand. The first call after a trim can be slower, and a smaller working set does not guarantee more free RAM system-wide.
 
 ## Quick start
 
 ### Native Codex installation
 
-Install from the public DZRWorks marketplace with the Codex CLI and Git.
+With the Codex CLI, Git and Python 3.11 or later, run
 
 ```shell
 codex plugin marketplace add DZRWorks/codex-memory-guard
 codex plugin add codex-memory-guard@dzrworks
 ```
 
-In a new local Codex conversation, ask **“Use Codex Memory Guard to show an aggregate memory report. Do not change anything.”** The audit uses Python 3.11+ and its standard library. No API key or separate account is needed.
+Then start a new local chat and ask
 
-For optional Windows monitoring, ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Keep process termination off.”** This is a separate opt-in. [Native setup, updates and removal](docs/guide.md#native-marketplace)
+> Use Codex RAM Guard to show how much RAM duplicate MCP servers use. Give me aggregate numbers only. Leave my settings and processes alone.
+
+**Start with a read-only audit.** Installing the plugin starts no monitor and changes no tool launchers. The audit runs locally on Windows, Linux and macOS using Python's standard library. No API key is required.
+
+**Formerly Codex Memory Guard.** The repository and plugin ID stay `codex-memory-guard`. [Update an existing installation](docs/guide.md#upgrading) without adding a second copy.
+
+### Enable Windows Auto Clean
+
+For the packaged Windows desktop app, ask in Codex
+
+> Use Codex RAM Guard to enable desktop monitoring and Auto Clean. Keep process termination off.
+
+Windows may prompt once to register the launch task. The watcher runs without elevation, starts with Codex and exits with the desktop process. [Monitor without trimming](docs/guide.md#monitor-only) or [check what the watcher skipped](docs/guide.md#alerts-and-status).
 
 ### Standalone ZIP and personal install
 
-**Windows 10 or 11 · Python 3.11+ · No packages to install**
-
-[Download the ZIP](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.3.13/codex-memory-guard-2.3.13.zip), extract it, then open a terminal in the folder containing `scripts`. See what your tools use before changing anything.
+[Download the ZIP](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.3.13/codex-memory-guard-2.3.13.zip), extract it, then open a regular terminal in the folder containing `scripts`. To see an aggregate report without changing settings, run
 
 ```shell
 python scripts/codex_memory_guard.py audit --share
 ```
 
-To run Auto Clean whenever you open the packaged Codex desktop app, run this once **from a regular terminal**.
+For a personal install with monitoring and Auto Clean, run this once on Windows
 
 ```shell
 python scripts/codex_memory_guard.py install --auto-clean
 ```
 
-Windows may ask you to approve the launch task. Open Codex as usual, then double-click **`status.cmd`**. Look for `Watchdog Running: True` and `Auto Clean: on`. The first sample is observational. Subsequent checks run every three minutes.
-
-**Seeing duplicates but no cleanup?** Open `status.cmd` to see the available RAM and [why groups were skipped](docs/guide.md#alerts-and-status). A group can include a busy browser even when its launcher looks idle.
-
-Already using the 2.1 desktop watcher? [Upgrade instructions](docs/guide.md#upgrading) explain how to reload the new code and enable trimming. For a read-only monitor, [skip Auto Clean](docs/guide.md#monitor-only).
+Open Codex as usual, then double-click **`status.cmd`**. The first check measures activity. Later checks run every three minutes.
 
 ## What Auto Clean touches
 
@@ -77,7 +73,9 @@ Already using the 2.1 desktop watcher? [Upgrade instructions](docs/guide.md#upgr
 | Less than 15% available and checks pass | Ask Windows to trim idle Node or Python workers. Measure the change. |
 | A browser, an unknown child or an activity change appears | Skip that group. |
 
-It handles at most **three groups** and **256 MiB of sampled private working sets** per check. A group gets a one-hour cooldown within the same watcher session. The desktop watcher never terminates processes. [How selection works](docs/guide.md#selection-rules)
+Auto Clean handles at most **three groups** and **256 MiB of sampled private working sets** per check. A group gets a one-hour cooldown within the same watcher session. The desktop watcher never terminates processes. [How selection works](docs/guide.md#selection-rules)
+
+[In nearly 22 hours on one Windows PC](docs/benchmark.md#one-windows-pc-over-21-hours-and-49-minutes), Auto Clean ran seven times and stopped zero tools. Each cleanup trimmed 18.82–250.90 MiB of private working sets. Available system RAM increased in four of the seven checks.
 
 **Need fewer processes?** The optional [shared backend](docs/guide.md#share-one-local-tool-between-clients) can run one compatible tool for several chats. On Windows, start `mux daemon` in a separate terminal first. Otherwise each Codex chat keeps its own tool. After the last client leaves, the daemon can stop its own idle worker even if it keeps logging. Auto Clean requires no shared backend.
 

@@ -1,4 +1,4 @@
-# Codex Memory Guard privacy policy
+# Codex RAM Guard privacy policy
 
 This page describes the open-source software distributed at [DZRWorks/codex-memory-guard](https://github.com/DZRWorks/codex-memory-guard).
 

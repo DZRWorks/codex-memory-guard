@@ -1,6 +1,10 @@
-# Codex Memory Guard
+# Codex RAM Guard
 
-在 Windows 内存紧张时，自动缩减闲置 MCP 工具占用的物理内存，保留 Codex 对话和工具连接。
+找出 Codex 中重复启动的 MCP 工具。Windows 内存紧张时可以自动整理空闲副本，保留对话和工具连接。
+
+原名 **Codex Memory Guard**。仓库地址、安装 ID、目录名和原有 Windows 任务名保持不变。已安装的用户可以直接升级。
+
+[四个会话的 Windows 对照测试](benchmark.md#four-chats-on-windows)中，真实可用内存为 24.72% 时没有发生整理。把测试程序收到的可用内存比例改为 10% 后，仅处理一个空闲进程。它的私有工作集从 51.36 MiB 降至 0.47 MiB，复用四次后为 16.21 MiB。四组共 16 次后续调用均成功。这些数字不能用来推算整机长期空闲内存。
 
 [English README](../README.md) · [实测数据](benchmark.md) · [完整使用说明](guide.md)
 
@@ -15,9 +19,11 @@ codex plugin marketplace add DZRWorks/codex-memory-guard
 codex plugin add codex-memory-guard@dzrworks
 ```
 
-在新的本地会话中输入“使用 Codex Memory Guard 只检查汇总内存占用，不做更改”。需要 Python 3.11 或更新版本。安装本身不会启动后台监测。要启用自动清理，可明确提出“使用已经安装的 Codex Memory Guard 启用桌面监测和自动清理，不终止进程”。
+在新的本地会话中输入“使用 Codex RAM Guard 只检查汇总内存占用，不做更改”。需要 Python 3.11 或更新版本。安装本身不会启动后台监测。要启用自动清理，可明确提出“使用已经安装的 Codex RAM Guard 启用桌面监测和自动清理，不终止进程”。
 
 从个人版迁移时，先在旧版停止守护并关闭自启动，再从原生版开启。卸载前也要先从原安装位置关闭守护和启动任务，然后离开插件目录执行 `codex plugin remove codex-memory-guard@dzrworks`。[原生安装说明](guide.md#native-marketplace)
+
+Windows 自动启动仅使用当前 Codex 配置下的默认状态目录。如需单独指定目录，请手动运行 `python scripts/codex_memory_guard.py watch --state-dir DIR desktop`。使用 `autostart` 时不能同时传入 `--state-dir`。
 
 ### ZIP 安装
 

@@ -1,10 +1,12 @@
-# User guide
+# Codex RAM Guard user guide
 
 [Quick start](../README.md#quick-start) · [Measured results](benchmark.md) · [中文](zh-CN.md)
 
 The examples use Python 3.11 or newer. Run Python commands from the plugin folder. The automatic desktop features are for the packaged Windows Codex desktop app. CLI audits are also available on macOS and Linux. On macOS and Linux, `audit --share` reports resident memory in `rss_gb`, virtual address space in `virtual_size_gb`, and duplicate RSS in `duplicate_rss_mb`. Shared pages can be counted in more than one process. An untouched virtual reservation can be large while using very little RAM. From 2.3.6 onward, POSIX exports omit the Windows private working set and process commit fields. Update scripts that assumed those keys exist on every platform.
 
 ## Native marketplace
+
+Codex RAM Guard was previously called Codex Memory Guard. The plugin ID, command and folder names remain `codex-memory-guard`. Existing Windows task and shortcut names may still say **Codex Memory Guard**. Keep the existing registration when upgrading.
 
 Install the full plugin with Codex and Git. The marketplace name is `dzrworks`. Use Python 3.11 or later.
 
@@ -14,13 +16,13 @@ codex plugin add codex-memory-guard@dzrworks
 codex plugin list --marketplace dzrworks --json
 ```
 
-Alternatively add `DZRWorks/codex-memory-guard` under **Add plugin marketplace** in the desktop app, then install **Codex Memory Guard** from **DZRWorks**. The marketplace install alone runs no watcher, changes no MCP launchers and performs no cleanup.
+Alternatively add `DZRWorks/codex-memory-guard` under **Add plugin marketplace** in the desktop app, then install **Codex RAM Guard** from **DZRWorks**. The marketplace install alone runs no watcher, changes no MCP launchers and performs no cleanup.
 
-In a new local chat, ask **“Use Codex Memory Guard to report aggregate memory usage only.”** The skill runs the bundled script. If a tool reports a missing executable, make sure Python 3.11+ is on the host PATH. Install the plugin bundle, not a detached copy of SKILL.md.
+In a new local chat, ask **“Use Codex RAM Guard to report aggregate memory usage only.”** The skill runs the bundled script. If a tool reports a missing executable, make sure Python 3.11+ is on the host PATH. Install the plugin bundle, not a detached copy of SKILL.md.
 
 ### Opt into Windows monitoring
 
-Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.13 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.13`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
+Ask **“Use the installed Codex RAM Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.13 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.13`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
 
 ```shell
 python scripts/codex_memory_guard.py watch autostart enable
@@ -29,6 +31,10 @@ python scripts/codex_memory_guard.py watch autostart status
 ```
 
 Open Codex from its regular launcher. Check `watch status` for a current PID and sample. For monitoring only, leave Auto Clean disabled. You can also run `watch desktop --no-notify` in a regular foreground terminal while the app is open, without registering a launch task. This terminal session ends when the desktop process exits.
+
+If the Windows scheduler command cannot read the task, the plugin asks Task Scheduler for the same task through Windows Script Host. A failed read does not authorize a new registration.
+
+Windows autostart uses the default state directory for the selected Codex profile. The CLI rejects `--state-dir` with `autostart` to avoid silently monitoring the wrong folder. For a separate manual session, run `python scripts/codex_memory_guard.py watch --state-dir DIR desktop` and use the same `DIR` with `watch --state-dir DIR status`.
 
 ### Upgrades and removal
 

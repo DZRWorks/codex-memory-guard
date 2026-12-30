@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="382" viewBox="0 0 1080 382" role="img" aria-labelledby="t d">
+<title id="t">Codex RAM Guard on Windows with four open chats</title>
+<desc id="d">In a single Playwright MCP test with a simulated low-memory reading, the idle worker used 51.36 MiB before trimming, 0.47 MiB after a minute and 16.21 MiB after four more calls. All 16 follow-up calls succeeded.</desc>
+<rect width="1080" height="382" rx="18" fill="#0c1928"/>
+<g font-family="Segoe UI, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<text x="40" y="44" text-anchor="start" font-size="16" fill="#61e6bd" font-weight="650" letter-spacing="1.5">WINDOWS    /    PLAYWRIGHT MCP</text>
+<text x="38" y="94" text-anchor="start" font-size="36" fill="#f6faff" font-weight="700" >Four chats open. One idle tool trimmed.</text>
+<text x="40" y="137" text-anchor="start" font-size="21" fill="#afc5d9" font-weight="450" >Private working set of the idle server (MiB)</text>
+<rect x="746" y="48" width="296" height="261" rx="14" fill="#103439"/>
+<text x="775" y="131" text-anchor="start" font-size="65" fill="#61e6bd" font-weight="700" >16/16</text>
+<text x="776" y="176" text-anchor="start" font-size="27" fill="#f2fffe" font-weight="600" >calls succeeded</text>
+<rect x="775" y="203" width="238" height="1" rx="0" fill="#2c5559"/>
+<text x="776" y="243" text-anchor="start" font-size="21" fill="#afc5d9" font-weight="450" >All four original servers</text>
+<text x="776" y="273" text-anchor="start" font-size="21" fill="#afc5d9" font-weight="450" >kept responding.</text>
+<rect x="40" y="328" width="1002" height="1" rx="0" fill="#304357"/>
+<text x="40" y="361" text-anchor="start" font-size="19" fill="#afc5d9" font-weight="450" >One controlled test  ·  10% available RAM simulated  ·  24.72% measured on Windows</text>
+<text x="40" y="186" text-anchor="start" font-size="22" fill="#e2edf7" font-weight="500" >Before trim</text>
+<rect x="231" y="170" width="372" height="20" rx="4" fill="#263b51"/>
+<rect x="231" y="170" width="347.38" height="20" rx="4" fill="#91add0"/>
+<text x="700" y="186" text-anchor="end" font-size="25" fill="#eef5fb" font-weight="650" >51.36</text>
+<text x="40" y="241" text-anchor="start" font-size="22" fill="#e2edf7" font-weight="500" >After 1 minute</text>
+<rect x="231" y="225" width="372" height="20" rx="4" fill="#263b51"/>
+<rect x="231" y="225" width="3.18" height="20" rx="4" fill="#61e6bd"/>
+<text x="700" y="241" text-anchor="end" font-size="25" fill="#61e6bd" font-weight="650" >0.47</text>
+<text x="40" y="296" text-anchor="start" font-size="22" fill="#e2edf7" font-weight="500" >After 4 calls</text>
+<rect x="231" y="280" width="372" height="20" rx="4" fill="#263b51"/>
+<rect x="231" y="280" width="109.64" height="20" rx="4" fill="#61e6bd"/>
+<text x="700" y="296" text-anchor="end" font-size="25" fill="#61e6bd" font-weight="650" >16.21</text>
+</g></svg>

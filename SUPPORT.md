@@ -1,4 +1,4 @@
-# Codex Memory Guard support
+# Codex RAM Guard support
 
 For installation questions, compatibility reports or feature requests, [open a GitHub issue](https://github.com/DZRWorks/codex-memory-guard/issues/new). This is a public channel. Include your operating system, the plugin version, the command you ran and what happened. If you are diagnosing high memory use, start with `audit --share`. Review the aggregate output before posting.
 

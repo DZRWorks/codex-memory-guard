@@ -2,6 +2,23 @@
 
 [README](../README.md) · [Selection rules](guide.md#selection-rules)
 
+## Four chats on Windows
+
+We opened four temporary Codex chats on Windows with one Playwright MCP server per chat using the [2.3.12 release](https://github.com/DZRWorks/codex-memory-guard/releases/tag/v2.3.12). With **24.72% of physical RAM available**, the watcher left all four workers alone. For the same process snapshot we supplied a **simulated reading of 10% available RAM**. We did not exhaust the machine's memory.
+
+![Private working set of the idle worker and number of successful follow-up calls](../assets/four-chats.svg)
+
+| Playwright worker | Before trim | After 60 seconds | After four calls |
+| --- | ---: | ---: | ---: |
+| Oldest, idle | 51.36 MiB | 0.47 MiB | 16.21 MiB |
+| Second oldest, called seven seconds earlier | 52.62 MiB | 52.60 MiB | 53.93 MiB |
+| Third, protected | 51.27 MiB | 51.24 MiB | 54.01 MiB |
+| Newest, protected | 51.35 MiB | 51.32 MiB | 53.61 MiB |
+
+Both older workers were over ten minutes old. CPU and I/O counters changed on the second one. Only the oldest received a Windows working-set trim. It returned to 14.28 MiB after the first call and was **35.15 MiB below its baseline** after the fourth. All 16 calls reached the original workers. Committed memory changed by 0.00 MiB at the trim.
+
+These are private working sets for the individual Node processes. The test restricted trimming to the intended temporary worker and checked its identity. A working set measures resident pages. Allocations remain, and pages can return when a tool runs again. See the [earlier three-session run](#three-controlled-playwright-sessions) for measured first-call latency.
+
 ## One Windows PC over 21 hours and 49 minutes
 
 With v2.3.4 running alongside ordinary Codex work, the desktop watcher recorded seven automatic cleanup cycles. **It trimmed 26 process working sets and stopped zero tools.** A process can appear in more than one cycle. The watcher used the real Windows memory counters and its default thresholds.
