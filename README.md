@@ -49,7 +49,7 @@ For optional Windows monitoring, ask **“Use the installed Codex Memory Guard t
 
 **Windows 10 or 11 · Python 3.11+ · No packages to install**
 
-[Download the ZIP](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.3.11/codex-memory-guard-2.3.11.zip), extract it, then open a terminal in the folder containing `scripts`. See what your tools use before changing anything.
+[Download the ZIP](https://github.com/DZRWorks/codex-memory-guard/releases/download/v2.3.12/codex-memory-guard-2.3.12.zip), extract it, then open a terminal in the folder containing `scripts`. See what your tools use before changing anything.
 
 ```shell
 python scripts/codex_memory_guard.py audit --share
@@ -79,7 +79,7 @@ Already using the 2.1 desktop watcher? [Upgrade instructions](docs/guide.md#upgr
 
 It handles at most **three groups** and **256 MiB of sampled private working sets** per check. A group gets a one-hour cooldown within the same watcher session. The desktop watcher never terminates processes. [How selection works](docs/guide.md#selection-rules)
 
-**Need fewer processes?** The optional [shared backend](docs/guide.md#share-one-local-tool-between-clients) can run one compatible tool for several chats. On Windows, start `mux daemon` in a separate terminal first. Otherwise each Codex chat keeps its own tool. Auto Clean requires no shared backend.
+**Need fewer processes?** The optional [shared backend](docs/guide.md#share-one-local-tool-between-clients) can run one compatible tool for several chats. On Windows, start `mux daemon` in a separate terminal first. Otherwise each Codex chat keeps its own tool. After the last client leaves, the daemon can stop its own idle worker even if it keeps logging. Auto Clean requires no shared backend.
 
 ## Turn it off
 

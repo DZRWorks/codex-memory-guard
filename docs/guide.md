@@ -20,7 +20,7 @@ In a new local chat, ask **“Use Codex Memory Guard to report aggregate memory 
 
 ### Opt into Windows monitoring
 
-Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.11 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.11`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
+Ask **“Use the installed Codex Memory Guard to enable desktop monitoring and Auto Clean. Do not terminate any processes.”** Or run these commands from the installed plugin folder in a regular terminal. For v2.3.12 the default Windows folder is `%USERPROFILE%\.codex\plugins\cache\dzrworks\codex-memory-guard\2.3.12`. With a custom profile, use the same path under `CODEX_HOME` instead of `~/.codex`.
 
 ```shell
 python scripts/codex_memory_guard.py watch autostart enable
@@ -164,7 +164,7 @@ The plugin has no telemetry endpoint. The audit, cleanup preview and share repor
 
 ## Share one local tool between clients
 
-The optional multiplexer counts its own attached clients. Concurrent clients use one daemon per state directory. A stop request needs an authenticated response. If that fails, the command leaves the saved state and any process occupying the recorded PID alone. Its built-in idle check can stop the shared backend when no client remains and the backend has been idle for ten minutes. It checks about every ten seconds. A new connection can start the backend again. The desktop watcher does not have an equivalent client count for unrelated processes, so it does not close them.
+The optional multiplexer counts its own attached clients. Concurrent clients use one daemon per state directory. A stop request needs an authenticated response. If that fails, the command leaves the saved state and any process occupying the recorded PID alone. By default the daemon can stop its own shared worker ten minutes after the last client leaves. It checks about every ten seconds. Background logs, pings and automatic replies do not restart that timer. A connected client keeps the worker alive even when the chat is quiet. Reconnecting after cleanup starts a new worker. If a worker fails to stop, the other checks continue. `mux status` reports the number of failed idle checks in this daemon session and the latest error category. The desktop watcher does not have an equivalent client count for unrelated processes, so it does not close them.
 
 If a tool asks a chat for input, the multiplexer routes the request to the only identifiable caller. It accepts one reply from that client. If two chats have outstanding calls and the recipient is ambiguous, the tool gets an error. Use an independent server for tools that need concurrent interactive prompts.
 
